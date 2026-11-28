@@ -36,8 +36,9 @@ function makeElement(): any {
   };
 }
 
-async function prepareLines() {
-  const text = "- first\n  - nested\n    - leaf\n- second\n  - sibling leaf";
+async function prepareLines(
+  text = "- first\n  - nested\n    - leaf\n- second\n  - sibling leaf",
+) {
   const lines = text.split("\n");
   const offsets = lines.map((_, i) =>
     lines.slice(0, i).reduce((sum, line) => sum + line.length + 1, 0),
@@ -197,6 +198,27 @@ describe("vertical lines tolerate unavailable coordinates (#601)", () => {
     ]);
     await test.destroy();
   });
+
+  test.each([
+    ["- first\n    continuation", ["0px"]],
+    ["- first\n    continuation\n    \n    another paragraph", ["0px"]],
+    ["- first\n  - nested\n    continuation", ["0px", "16px"]],
+    ["- first\n    continuation\n  - nested", ["0px"]],
+    ["- first\n- second", []],
+  ])(
+    "continuations use the existing guide once: %s (#483)",
+    async (text, lefts) => {
+      const test = await prepareLines(text);
+      jest.advanceTimersByTime(0);
+      expect(test.visibleLines().map((line: any) => line.style.left)).toEqual(
+        lefts,
+      );
+      expect(test.visibleLines().every((line: any) => line.style.height)).toBe(
+        true,
+      );
+      await test.destroy();
+    },
+  );
 
   test("all null coordinates leave no visible lines and a later update restores them", async () => {
     const test = await prepareLines();

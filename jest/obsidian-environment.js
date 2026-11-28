@@ -30,6 +30,7 @@ module.exports = class CustomEnvironment extends TestEnvironment {
     this.createCommand("simulateWindowBlur");
     this.createCommand("testHandle");
     this.createCommand("getNativeListTarget");
+    this.createCommand("getListGuideSnapshot");
     this.createCommand("openDropInvalidationEditor");
     this.createCommand("replaceFromDropInvalidationEditor");
     this.createCommand("getDropInvalidationObservations");
