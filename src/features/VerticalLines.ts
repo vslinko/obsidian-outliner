@@ -130,16 +130,46 @@ class VerticalLinesPluginValue implements PluginValue {
     return null;
   }
 
-  private recursive(list: List, parentCtx: { rootLeft?: number } = {}) {
+  private getRenderedIndent(
+    indent: string,
+    rootIndent: string,
+    renderedOffset: number,
+  ): number | null {
+    const { line, ch } = this.editor.offsetToPos(renderedOffset);
+    if (
+      ch > indent.length ||
+      !indent.startsWith(rootIndent) ||
+      !this.editor.getLine(line).startsWith(indent)
+    ) {
+      return null;
+    }
+
+    // Measure both positions before the list marker on the same rendered line.
+    const origin = this.view.coordsAtPos(
+      this.editor.posToOffset({ line, ch: rootIndent.length }),
+      -1,
+    );
+    const edge = this.view.coordsAtPos(
+      this.editor.posToOffset({ line, ch: indent.length }),
+      -1,
+    );
+    return origin && edge ? edge.right - origin.left : null;
+  }
+
+  private recursive(
+    list: List,
+    parentCtx?: { rootIndent: string; rootLeft?: number },
+  ) {
     const children = list.getChildren();
 
     if (children.length === 0) {
       return;
     }
 
+    const indent = list.getFirstLineIndent();
     const fromOffset = this.editor.posToOffset({
       line: list.getFirstLineContentStart().line,
-      ch: list.getFirstLineIndent().length,
+      ch: indent.length,
     });
     const nextSibling = this.getNextSibling(list);
     const tillOffset = this.editor.posToOffset({
@@ -166,15 +196,26 @@ class VerticalLinesPluginValue implements PluginValue {
     }
 
     const coords = this.view.coordsAtPos(fromOffset, 1);
-    if (!coords) {
-      // Skip this subtree while its starting coordinates are unavailable.
-      // A later editor update can redraw it if the coordinates become available.
+    if (!coords && fromOffset >= visibleFrom) {
       return;
     }
-    if (parentCtx.rootLeft === undefined) {
-      parentCtx.rootLeft = coords.left;
+
+    const context = parentCtx ?? { rootIndent: indent, rootLeft: coords?.left };
+    // A root guide uses the root as its own horizontal origin.
+    const offset =
+      coords && context.rootLeft !== undefined
+        ? coords.right - context.rootLeft
+        : parentCtx
+          ? this.getRenderedIndent(
+              indent,
+              context.rootIndent,
+              coords ? fromOffset : visibleFrom,
+            )
+          : 0;
+    if (offset === null) {
+      return;
     }
-    const left = Math.floor(coords.right - parentCtx.rootLeft);
+    const left = Math.floor(offset);
 
     const top =
       visibleFrom > 0 && fromOffset < visibleFrom
@@ -203,7 +244,7 @@ class VerticalLinesPluginValue implements PluginValue {
 
     for (const child of children) {
       if (!child.isEmpty()) {
-        this.recursive(child, parentCtx);
+        this.recursive(child, context);
       }
     }
   }

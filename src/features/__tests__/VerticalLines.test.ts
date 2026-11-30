@@ -194,27 +194,31 @@ describe("vertical lines tolerate unavailable coordinates (#601)", () => {
     expect(getEditorFromState).toHaveBeenCalledTimes(lookupCount);
   });
 
-  test("null at an offscreen ancestor skips its subtree but not a measurable sibling", async () => {
-    const test = await prepareLines();
-    // The parser includes the ancestor above the viewport's first line.
-    test.view.viewport.from = test.offsets[1];
-    test.view.visibleRanges[0].from = test.offsets[1];
-    test.view.coordsAtPos.mockReturnValueOnce(null);
+  test.each([1, 2])(
+    "preserves guide alignment when lines above viewport line %i are unmeasurable",
+    async (firstVisibleLine) => {
+      const test = await prepareLines();
+      const visibleFrom = test.offsets[firstVisibleLine];
+      test.view.viewport.from = visibleFrom;
+      test.view.visibleRanges[0].from = visibleFrom;
+      const measure = test.view.coordsAtPos.getMockImplementation();
+      test.view.coordsAtPos.mockImplementation((offset: number) =>
+        offset < visibleFrom ? null : measure(offset),
+      );
 
-    expect(() => jest.advanceTimersByTime(0)).not.toThrow();
-    expect(test.view.coordsAtPos.mock.calls.map(([offset]) => offset)).toEqual([
-      0,
-      test.offsets[3],
-    ]);
-    expect(test.visibleLines().map((line: any) => line.style.left)).toEqual([
-      "0px",
-    ]);
-    expect(test.visibleLines()[0].style.height).toBe("calc(40px - 2em)");
-    // No retry timer is added for the skipped subtree (only the body interval).
-    expect(jest.getTimerCount()).toBe(1);
-    await test.destroy();
-    expect(jest.getTimerCount()).toBe(0);
-  });
+      expect(() => jest.advanceTimersByTime(0)).not.toThrow();
+      expect(test.visibleLines().map((line: any) => line.style.left)).toEqual([
+        "0px",
+        "16px",
+        "0px",
+      ]);
+      expect(test.visibleLines()[0].style.top).toBe("-20px");
+      // No retry timer is needed (only the body interval).
+      expect(jest.getTimerCount()).toBe(1);
+      await test.destroy();
+      expect(jest.getTimerCount()).toBe(0);
+    },
+  );
 
   test.each(["viewportChanged", "geometryChanged"])(
     "restores actual line elements on %s when coordinates become available",
