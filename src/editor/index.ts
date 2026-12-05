@@ -53,12 +53,15 @@ function foldInside(view: EditorView, from: number, to: number) {
   return found;
 }
 
+interface EditorWithView extends Editor {
+  cm: EditorView;
+}
+
 export class MyEditor {
   private view: EditorView;
 
   constructor(private e: Editor) {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    this.view = (this.e as any).cm;
+    this.view = (this.e as EditorWithView).cm;
   }
 
   getCursor(): MyEditorPosition {

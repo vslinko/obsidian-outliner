@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { MyEditor } from "./editor";
 import { Logger } from "./services/Logger";
 import { Parser } from "./services/Parser";
@@ -14,7 +13,14 @@ export function makeEditor(params: EditorMockParams): MyEditor {
   const text = params.text;
   const cursor = { ...params.cursor };
 
-  const editor: any = {
+  const editor: Pick<
+    MyEditor,
+    | "getCursor"
+    | "listSelections"
+    | "getLine"
+    | "lastLine"
+    | "getAllFoldedLines"
+  > & { lineCount: () => number } = {
     getCursor: () => cursor,
     listSelections: () => [{ anchor: cursor, head: cursor }],
     getLine: (l: number) => text.split("\n")[l],
@@ -23,27 +29,27 @@ export function makeEditor(params: EditorMockParams): MyEditor {
     getAllFoldedLines: params.getAllFoldedLines || (() => []),
   };
 
-  return editor;
+  return editor as unknown as MyEditor;
 }
 
 export function makeLogger(): Logger {
-  const log = jest.fn();
+  const log = jest.fn<ReturnType<Logger["log"]>, Parameters<Logger["log"]>>();
 
-  const logger: any = {
+  const logger: Pick<Logger, "log" | "bind"> = {
     log,
     bind: jest
-      .fn()
+      .fn<ReturnType<Logger["bind"]>, Parameters<Logger["bind"]>>()
       .mockImplementation((method: string) => log.bind(null, method)),
   };
 
-  return logger;
+  return logger as unknown as Logger;
 }
 
 export function makeSettings(): Settings {
-  const settings: any = {
+  const settings: Pick<ReturnType<Settings["getValues"]>, "stickCursor"> = {
     stickCursor: "bullet-and-checkbox",
   };
-  return settings;
+  return settings as unknown as Settings;
 }
 
 export function makeRoot(options: {
