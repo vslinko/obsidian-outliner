@@ -1,0 +1,215 @@
+import { Command, Modal, Plugin } from "obsidian";
+
+import { ObsidianSettings } from "../../services/ObsidianSettings";
+import { OperationPerformer } from "../../services/OperationPerformer";
+import { Settings } from "../../services/Settings";
+import { ListsFoldingCommands } from "../ListsFoldingCommands";
+import { ListsMovementCommands } from "../ListsMovementCommands";
+import { ReleaseNotesAnnouncement } from "../ReleaseNotesAnnouncement";
+import { SystemInfo } from "../SystemInfo";
+
+const mockOpen = jest.fn<void, [Modal]>();
+const mockClose = jest.fn();
+const mockRender = jest.fn<Promise<void>, unknown[]>().mockResolvedValue();
+const mockClick = jest.fn<void, [() => void]>();
+
+jest.mock(
+  "obsidian",
+  () => ({
+    Modal: class {
+      titleEl = { setText: jest.fn() };
+      contentEl = {
+        createEl: () => ({
+          setText: jest.fn(),
+          addClass: jest.fn(),
+          onClickEvent: mockClick,
+        }),
+      };
+      app: object;
+      constructor(app: object) {
+        this.app = app;
+      }
+      onOpen() {}
+      onClose() {}
+      open() {
+        mockOpen(this as unknown as Modal);
+        this.onOpen();
+      }
+      close() {
+        mockClose();
+        this.onClose();
+      }
+    },
+    MarkdownRenderer: {
+      renderMarkdown: (...args: unknown[]) => mockRender(...args),
+    },
+    Notice: jest.fn(),
+  }),
+  { virtual: true },
+);
+
+function setup() {
+  const addCommand = jest.fn<void, [Command]>();
+  const plugin = {
+    app: {
+      internalPlugins: { config: {} },
+      isMobile: false,
+      plugins: {
+        enabledPlugins: new Set(["obsidian-outliner"]),
+        manifests: {},
+      },
+      vault: { config: {} },
+    },
+    addCommand,
+  } as unknown as Plugin;
+  const save = jest.fn<Promise<void>, []>().mockResolvedValue();
+  const settings = {
+    getValues: () => ({ debug: false }),
+    previousRelease: null,
+    save,
+  } as unknown as Settings;
+  return { plugin, addCommand, settings, save };
+}
+
+async function flushPromises() {
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+describe("command registration and modal async boundaries", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockRender.mockResolvedValue();
+    Object.assign(globalThis, {
+      CHANGELOG_MD: "# 4.12.4\n\nRelease notes\n",
+      PLUGIN_VERSION: "4.12.4",
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Reflect.deleteProperty(globalThis, "navigator");
+    Reflect.deleteProperty(globalThis, "CHANGELOG_MD");
+    Reflect.deleteProperty(globalThis, "PLUGIN_VERSION");
+  });
+
+  test("retains command IDs and callbacks without assigning default hotkeys", async () => {
+    const { plugin, addCommand, settings } = setup();
+    await new ListsFoldingCommands(plugin, {} as ObsidianSettings).load();
+    await new ListsMovementCommands(
+      plugin,
+      {} as ObsidianSettings,
+      {} as OperationPerformer,
+    ).load();
+    await new SystemInfo(plugin, settings).load();
+    const commands = addCommand.mock.calls.map(([command]) => command);
+    expect(commands.map(({ id }) => id)).toEqual([
+      "fold",
+      "unfold",
+      "move-list-item-up",
+      "move-list-item-down",
+      "indent-list",
+      "outdent-list",
+      "system-info",
+    ]);
+    for (const command of commands) {
+      expect(command).not.toHaveProperty("hotkeys");
+      expect(command.editorCallback || command.callback).toEqual(
+        expect.any(Function),
+      );
+    }
+  });
+
+  test("copies system information before closing, without a Promise-returning click callback", async () => {
+    let completeCopy: (() => void) | undefined;
+    const writeText = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          completeCopy = resolve;
+        }),
+    );
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { clipboard: { writeText } },
+    });
+    const { plugin, settings, addCommand } = setup();
+    await new SystemInfo(plugin, settings).load();
+    addCommand.mock.calls[0][0].callback?.();
+    expect(mockClick.mock.calls[0][0]()).toBeUndefined();
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringContaining('"obsidian-outliner"'),
+    );
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringMatching(/^```json\n[\s\S]*\n```$/),
+    );
+    expect(mockClose).not.toHaveBeenCalled();
+    if (!completeCopy) throw new Error("Clipboard write did not start");
+    completeCopy();
+    await flushPromises();
+    expect(mockClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("handles a rejected clipboard write and keeps the modal open", async () => {
+    const error = new Error("Clipboard denied");
+    const logError = jest.spyOn(console, "error").mockImplementation(() => {});
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { clipboard: { writeText: jest.fn().mockRejectedValue(error) } },
+    });
+    const { plugin, settings, addCommand } = setup();
+    await new SystemInfo(plugin, settings).load();
+    addCommand.mock.calls[0][0].callback?.();
+    mockClick.mock.calls[0][0]();
+    await flushPromises();
+    expect(logError).toHaveBeenCalledWith(
+      "Failed to copy system information",
+      error,
+    );
+    expect(mockClose).not.toHaveBeenCalled();
+  });
+
+  test("renders release notes and saves the version on user close", async () => {
+    const { plugin, settings, save } = setup();
+    await new ReleaseNotesAnnouncement(plugin, settings).load();
+    expect(mockRender).toHaveBeenCalledWith(
+      expect.stringContaining("Release notes"),
+      expect.anything(),
+      "",
+      plugin,
+    );
+    expect(mockOpen.mock.calls[0][0].onClose()).toBeUndefined();
+    await flushPromises();
+    expect(settings.previousRelease).toBe("4.12.4");
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  test("handles render and save failures instead of leaking rejected Promises", async () => {
+    const error = new Error("Render failed");
+    const saveError = new Error("Storage failed");
+    const logError = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockRender.mockRejectedValue(error);
+    const { plugin, settings, save } = setup();
+    save.mockRejectedValue(saveError);
+    await new ReleaseNotesAnnouncement(plugin, settings).load();
+    mockOpen.mock.calls[0][0].onClose();
+    await flushPromises();
+    expect(logError).toHaveBeenCalledWith(
+      "Failed to render release notes",
+      error,
+    );
+    expect(logError).toHaveBeenCalledWith(
+      "Failed to save the previous release",
+      saveError,
+    );
+  });
+
+  test("unloading release notes does not mark the release as read", async () => {
+    const { plugin, settings, save } = setup();
+    const feature = new ReleaseNotesAnnouncement(plugin, settings);
+    await feature.load();
+    await feature.unload();
+    expect(mockClose).toHaveBeenCalledTimes(1);
+    expect(settings.previousRelease).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+  });
+});

@@ -1,4 +1,4 @@
-import { App, Plugin, PluginSettingTab, Setting } from "obsidian";
+import { App, Plugin, PluginSettingTab, SettingDefinitionItem } from "obsidian";
 
 import { Feature } from "./Feature";
 
@@ -17,167 +17,193 @@ class ObsidianOutlinerPluginSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  display(): void {
-    const { containerEl } = this;
-
-    containerEl.empty();
-
-    new Setting(containerEl)
-      .setName("Stick the cursor to the content")
-      .setDesc("Don't let the cursor move to the bullet position.")
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOptions({
-            never: "Never",
-            "bullet-only": "Stick cursor out of bullets",
-            "bullet-and-checkbox": "Stick cursor out of bullets and checkboxes",
-          } as { [key in KeepCursorWithinContent]: string })
-          .setValue(this.settings.keepCursorWithinContent)
-          .onChange(async (value: KeepCursorWithinContent) => {
-            this.settings.keepCursorWithinContent = value;
-            await this.settings.save();
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    const definitions: SettingDefinitionItem[] = [
+      {
+        name: "Stick the cursor to the content",
+        desc: "Don't let the cursor move to the bullet position.",
+        render: (setting) => {
+          setting.addDropdown((dropdown) => {
+            dropdown
+              .addOptions({
+                never: "Never",
+                "bullet-only": "Stick cursor out of bullets",
+                "bullet-and-checkbox":
+                  "Stick cursor out of bullets and checkboxes",
+              })
+              .setValue(this.settings.keepCursorWithinContent)
+              .onChange(async (value: KeepCursorWithinContent) => {
+                this.settings.keepCursorWithinContent = value;
+                await this.settings.save();
+              });
           });
-      });
-
-    new Setting(containerEl)
-      .setName("Enhance the Tab key")
-      .setDesc("Make Tab and Shift-Tab behave the same as other outliners.")
-      .addToggle((toggle) => {
-        toggle
-          .setValue(this.settings.overrideTabBehaviour)
-          .onChange(async (value) => {
-            this.settings.overrideTabBehaviour = value;
-            await this.settings.save();
+        },
+      },
+      {
+        name: "Enhance the Tab key",
+        desc: "Make Tab and Shift-Tab behave the same as other outliners.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.overrideTabBehaviour)
+              .onChange(async (value) => {
+                this.settings.overrideTabBehaviour = value;
+                await this.settings.save();
+              });
           });
-      });
-
-    new Setting(containerEl)
-      .setName("Enhance the Enter key")
-      .setDesc("Make the Enter key behave the same as other outliners.")
-      .addToggle((toggle) => {
-        toggle
-          .setValue(this.settings.overrideEnterBehaviour)
-          .onChange(async (value) => {
-            this.settings.overrideEnterBehaviour = value;
-            await this.settings.save();
-            this.display(); // Refresh to show/hide the outdent setting
+        },
+      },
+      {
+        name: "Enhance the Enter key",
+        desc: "Make the Enter key behave the same as other outliners.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.overrideEnterBehaviour)
+              .onChange(async (value) => {
+                this.settings.overrideEnterBehaviour = value;
+                await this.settings.save();
+                this.update(); // Refresh definitions and search indexing.
+              });
           });
-      });
+        },
+      },
+    ];
 
-    // Only show the outdent setting if Enter enhancement is enabled
+    // Only include the outdent setting if Enter enhancement is enabled.
     if (this.settings.overrideEnterBehaviour) {
-      new Setting(containerEl)
-        .setName("Outdent empty items with Enter")
-        .setDesc(
-          "When enabled, Enter outdents empty items or exits the list at the top level. When disabled, Enter keeps empty bullets and checkboxes and continues the list.",
-        )
-        .addToggle((toggle) => {
-          toggle
-            .setValue(this.settings.enterOutdentsEmptyListItem)
-            .onChange(async (value) => {
-              this.settings.enterOutdentsEmptyListItem = value;
-              await this.settings.save();
-            });
-        });
+      definitions.push({
+        name: "Outdent empty items with Enter",
+        desc: "When enabled, Enter outdents empty items or exits the list at the top level. When disabled, Enter keeps empty bullets and checkboxes and continues the list.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.enterOutdentsEmptyListItem)
+              .onChange(async (value) => {
+                this.settings.enterOutdentsEmptyListItem = value;
+                await this.settings.save();
+              });
+          });
+        },
+      });
     }
 
-    new Setting(containerEl)
-      .setName("Vim-mode o/O inserts bullets")
-      .setDesc("Create a bullet when pressing o or O in Vim mode.")
-      .addToggle((toggle) => {
-        toggle
-          .setValue(this.settings.overrideVimOBehaviour)
-          .onChange(async (value) => {
-            this.settings.overrideVimOBehaviour = value;
-            await this.settings.save();
+    definitions.push(
+      {
+        name: "Vim-mode o/O inserts bullets",
+        desc: "Create a bullet when pressing o or O in Vim mode.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.overrideVimOBehaviour)
+              .onChange(async (value) => {
+                this.settings.overrideVimOBehaviour = value;
+                await this.settings.save();
+              });
           });
-      });
-
-    new Setting(containerEl)
-      .setName("Enhance the Ctrl+A or Cmd+A behavior")
-      .setDesc(
-        "Press the hotkey once to select the current list item. Press the hotkey twice to select the entire list.",
-      )
-      .addToggle((toggle) => {
-        toggle
-          .setValue(this.settings.overrideSelectAllBehaviour)
-          .onChange(async (value) => {
-            this.settings.overrideSelectAllBehaviour = value;
-            await this.settings.save();
+        },
+      },
+      {
+        name: "Enhance the Ctrl+A or Cmd+A behavior",
+        desc: "Press the hotkey once to select the current list item. Press the hotkey twice to select the entire list.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.overrideSelectAllBehaviour)
+              .onChange(async (value) => {
+                this.settings.overrideSelectAllBehaviour = value;
+                await this.settings.save();
+              });
           });
-      });
-
-    new Setting(containerEl)
-      .setName("Auto-expand selection to full list items")
-      .setDesc(
-        "When selecting across multiple list items, include their full content and children. Selections within one item stay unchanged.",
-      )
-      .addToggle((toggle) => {
-        toggle
-          .setValue(this.settings.expandSelection)
-          .onChange(async (value) => {
-            this.settings.expandSelection = value;
-            await this.settings.save();
+        },
+      },
+      {
+        name: "Auto-expand selection to full list items",
+        desc: "When selecting across multiple list items, include their full content and children. Selections within one item stay unchanged.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.expandSelection)
+              .onChange(async (value) => {
+                this.settings.expandSelection = value;
+                await this.settings.save();
+              });
           });
-      });
-
-    new Setting(containerEl)
-      .setName("Improve the style of your lists")
-      .setDesc(
-        "Styles are only compatible with built-in Obsidian themes and may not be compatible with other themes.",
-      )
-      .addToggle((toggle) => {
-        toggle
-          .setValue(this.settings.betterListsStyles)
-          .onChange(async (value) => {
-            this.settings.betterListsStyles = value;
-            await this.settings.save();
+        },
+      },
+      {
+        name: "Improve the style of your lists",
+        desc: "Styles are only compatible with built-in Obsidian themes and may not be compatible with other themes.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.betterListsStyles)
+              .onChange(async (value) => {
+                this.settings.betterListsStyles = value;
+                await this.settings.save();
+              });
           });
-      });
-
-    new Setting(containerEl)
-      .setName("Draw vertical indentation lines")
-      .addToggle((toggle) => {
-        toggle.setValue(this.settings.verticalLines).onChange(async (value) => {
-          this.settings.verticalLines = value;
-          await this.settings.save();
-        });
-      });
-
-    new Setting(containerEl)
-      .setName("Vertical indentation line click action")
-      .addDropdown((dropdown) => {
-        dropdown
-          .addOptions({
-            none: "None",
-            "zoom-in": "Zoom In",
-            "toggle-folding": "Toggle Folding",
-          } as { [key in VerticalLinesAction]: string })
-          .setValue(this.settings.verticalLinesAction)
-          .onChange(async (value: VerticalLinesAction) => {
-            this.settings.verticalLinesAction = value;
-            await this.settings.save();
+        },
+      },
+      {
+        name: "Draw vertical indentation lines",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.verticalLines)
+              .onChange(async (value) => {
+                this.settings.verticalLines = value;
+                await this.settings.save();
+              });
           });
-      });
+        },
+      },
+      {
+        name: "Vertical indentation line click action",
+        render: (setting) => {
+          setting.addDropdown((dropdown) => {
+            dropdown
+              .addOptions({
+                none: "None",
+                "zoom-in": "Zoom In",
+                "toggle-folding": "Toggle Folding",
+              })
+              .setValue(this.settings.verticalLinesAction)
+              .onChange(async (value: VerticalLinesAction) => {
+                this.settings.verticalLinesAction = value;
+                await this.settings.save();
+              });
+          });
+        },
+      },
+      {
+        name: "Drag-and-Drop",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.settings.dragAndDrop)
+              .onChange(async (value) => {
+                this.settings.dragAndDrop = value;
+                await this.settings.save();
+              });
+          });
+        },
+      },
+      {
+        name: "Debug mode",
+        desc: "Open DevTools (Command+Option+I or Control+Shift+I) to copy the debug logs.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle.setValue(this.settings.debug).onChange(async (value) => {
+              this.settings.debug = value;
+              await this.settings.save();
+            });
+          });
+        },
+      },
+    );
 
-    new Setting(containerEl).setName("Drag-and-Drop").addToggle((toggle) => {
-      toggle.setValue(this.settings.dragAndDrop).onChange(async (value) => {
-        this.settings.dragAndDrop = value;
-        await this.settings.save();
-      });
-    });
-
-    new Setting(containerEl)
-      .setName("Debug mode")
-      .setDesc(
-        "Open DevTools (Command+Option+I or Control+Shift+I) to copy the debug logs.",
-      )
-      .addToggle((toggle) => {
-        toggle.setValue(this.settings.debug).onChange(async (value) => {
-          this.settings.debug = value;
-          await this.settings.save();
-        });
-      });
+    return definitions;
   }
 }
 

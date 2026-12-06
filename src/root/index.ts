@@ -175,7 +175,11 @@ export class List {
   }
 
   private getLastChild() {
-    let lastChild: List = this;
+    if (this.isEmpty()) {
+      return this;
+    }
+
+    let lastChild = this.children.last();
 
     while (!lastChild.isEmpty()) {
       lastChild = lastChild.getChildren().last();
@@ -205,8 +209,8 @@ export class List {
   }
 
   getTopFoldRoot() {
-    let tmp: List = this;
-    let foldRoot: List | null = null;
+    let tmp = this.parent;
+    let foldRoot: List | null = this.isFoldRoot() ? this : null;
     while (tmp) {
       if (tmp.isFoldRoot()) {
         foldRoot = tmp;

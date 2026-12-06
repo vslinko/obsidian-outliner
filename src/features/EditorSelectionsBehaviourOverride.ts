@@ -1,6 +1,6 @@
 import { Plugin } from "obsidian";
 
-import { EditorState, Transaction } from "@codemirror/state";
+import { ViewPlugin, ViewUpdate } from "@codemirror/view";
 
 import { Feature } from "./Feature";
 
@@ -22,29 +22,41 @@ export class EditorSelectionsBehaviourOverride implements Feature {
 
   async load() {
     this.plugin.registerEditorExtension(
-      EditorState.transactionExtender.of(this.transactionExtender),
+      ViewPlugin.define((view) => {
+        const win = view.dom.win;
+        const pending = new Set<number>();
+
+        return {
+          update: (update: ViewUpdate) => {
+            for (const tr of update.transactions) {
+              if (
+                !tr.selection ||
+                (!this.settings.expandSelection &&
+                  this.settings.keepCursorWithinContent === "never")
+              ) {
+                continue;
+              }
+
+              const editor = getEditorFromState(tr.startState);
+              const timeout = win.setTimeout(() => {
+                pending.delete(timeout);
+                this.handleSelectionsChanges(editor);
+              }, 0);
+              pending.add(timeout);
+            }
+          },
+          destroy: () => {
+            for (const timeout of pending) {
+              win.clearTimeout(timeout);
+            }
+            pending.clear();
+          },
+        };
+      }),
     );
   }
 
   async unload() {}
-
-  private transactionExtender = (tr: Transaction): null => {
-    if (
-      !tr.selection ||
-      (!this.settings.expandSelection &&
-        this.settings.keepCursorWithinContent === "never")
-    ) {
-      return null;
-    }
-
-    const editor = getEditorFromState(tr.startState);
-
-    setTimeout(() => {
-      this.handleSelectionsChanges(editor);
-    }, 0);
-
-    return null;
-  };
 
   private handleSelectionsChanges = (editor: MyEditor) => {
     const root = this.parser.parse(editor);
