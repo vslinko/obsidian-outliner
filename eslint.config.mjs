@@ -35,12 +35,12 @@ export default tseslint.config(
     files: ["jest/wait-for-ready.js"],
     languageOptions: {
       sourceType: "commonjs",
-      globals: { require: "readonly", module: "readonly" },
-    },
-    plugins: { obsidianmd },
-    rules: {
-      "obsidianmd/prefer-window-timers": "error",
-      "@typescript-eslint/no-require-imports": ["error", { allow: ["^node:"] }],
+      // This helper runs in the Node-only Jest setup, not inside Obsidian.
+      globals: {
+        module: "readonly",
+        setTimeout: "readonly",
+        clearTimeout: "readonly",
+      },
     },
   },
 );

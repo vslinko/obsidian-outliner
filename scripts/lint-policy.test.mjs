@@ -111,12 +111,24 @@ test("project policy permits default command hotkeys", async () => {
   assert.deepEqual(result.messages, []);
 });
 
-test("Node harness uses imported timers without requiring window", async () => {
+test("Node harness uses native timers without requiring window or imports", async () => {
   const [result] = await eslint.lintText(
-    "const { setTimeout, clearTimeout } = require('node:timers'); clearTimeout(setTimeout(() => {}, 0));",
+    "clearTimeout(setTimeout(() => {}, 0));",
     { filePath: "jest/wait-for-ready.js" },
   );
   assert.deepEqual(result.messages, []);
+});
+
+test("Node harness rejects require imports", async () => {
+  const [result] = await eslint.lintText(
+    "const { setTimeout } = require('node:timers'); setTimeout(() => {}, 0);",
+    { filePath: "jest/wait-for-ready.js" },
+  );
+  assert.ok(
+    result.messages.some(
+      ({ ruleId }) => ruleId === "@typescript-eslint/no-require-imports",
+    ),
+  );
 });
 
 for (const directive of [
