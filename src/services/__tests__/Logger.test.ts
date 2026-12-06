@@ -17,7 +17,7 @@ describe("Logger", () => {
   test.each([false, true])(
     "respects debug=%s and forwards arguments",
     (debug) => {
-      const info = jest.spyOn(console, "info").mockImplementation(() => {});
+      const info = jest.spyOn(console, "debug").mockImplementation(() => {});
       const { logger } = makeLogger(debug);
       const args: unknown[] = [
         "text",
@@ -40,7 +40,7 @@ describe("Logger", () => {
   );
 
   test("bound logging uses the current debug setting and preserves arguments", () => {
-    const info = jest.spyOn(console, "info").mockImplementation(() => {});
+    const info = jest.spyOn(console, "debug").mockImplementation(() => {});
     const { logger, settings } = makeLogger(false);
     const bound = logger.bind("method");
     const value = { nested: [1, 2] };

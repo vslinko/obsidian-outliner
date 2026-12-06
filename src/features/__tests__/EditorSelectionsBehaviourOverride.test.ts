@@ -1,6 +1,12 @@
 import type { Plugin } from "obsidian";
 
-import { EditorSelection, EditorState, Extension } from "@codemirror/state";
+import { EditorSelection, EditorState, Transaction } from "@codemirror/state";
+import {
+  EditorView,
+  PluginValue,
+  ViewPlugin,
+  ViewUpdate,
+} from "@codemirror/view";
 
 import { makeEditor, makeLogger } from "../../__mocks__";
 import { MyEditor, getEditorFromState } from "../../editor";
@@ -53,10 +59,25 @@ async function prepare(
   );
   await feature.load();
   expect(plugin.registerEditorExtension).toHaveBeenCalledTimes(1);
-  const state = EditorState.create({
-    doc: text,
-    extensions: [plugin.registerEditorExtension.mock.calls[0][0] as Extension],
-  });
+  const extension = plugin.registerEditorExtension.mock
+    .calls[0][0] as ViewPlugin<PluginValue>;
+  const state = EditorState.create({ doc: text, extensions: [extension] });
+  const ownerWindow = {
+    setTimeout: jest.fn((callback: () => void, delay: number) =>
+      setTimeout(callback, delay),
+    ),
+    clearTimeout: jest.fn((timer: ReturnType<typeof setTimeout>) =>
+      clearTimeout(timer),
+    ),
+  };
+  const value = (
+    extension as unknown as {
+      create(view: EditorView): Required<PluginValue>;
+    }
+  ).create({ dom: { win: ownerWindow } } as unknown as EditorView);
+  function update(transactions: readonly Transaction[]) {
+    value.update({ transactions } as ViewUpdate);
+  }
 
   function changeSelection() {
     const toOffset = (pos: { line: number; ch: number }) =>
@@ -68,10 +89,21 @@ async function prepare(
       ),
     });
     expect(transaction.selection).toBeDefined();
+    update([transaction]);
     return transaction;
   }
 
-  return { state, settings, editor, parse, evaluate, changeSelection };
+  return {
+    state,
+    settings,
+    editor,
+    parse,
+    evaluate,
+    changeSelection,
+    update,
+    ownerWindow,
+    destroy: () => value.destroy(),
+  };
 }
 
 function operationTypes(
@@ -89,6 +121,61 @@ describe("EditorSelectionsBehaviourOverride", () => {
   afterEach(() => {
     jest.clearAllTimers();
     jest.useRealTimers();
+  });
+
+  test("defers each selection transaction on the editor's owning window", async () => {
+    const fixture = await prepare({
+      expandSelection: true,
+      stickCursor: "never",
+    });
+    fixture.changeSelection();
+    fixture.changeSelection();
+    expect(fixture.ownerWindow.setTimeout).toHaveBeenCalledTimes(2);
+    expect(fixture.parse).not.toHaveBeenCalled();
+    jest.runOnlyPendingTimers();
+    expect(fixture.parse).toHaveBeenCalledTimes(2);
+    expect(operationTypes(fixture.evaluate)).toEqual([
+      ExpandSelectionToFullItems,
+      ExpandSelectionToFullItems,
+    ]);
+    fixture.destroy();
+    expect(fixture.ownerWindow.clearTimeout).not.toHaveBeenCalled();
+  });
+
+  test("destroy cancels all pending selection callbacks using their owning window", async () => {
+    const fixture = await prepare({
+      expandSelection: true,
+      stickCursor: "never",
+    });
+    fixture.changeSelection();
+    fixture.changeSelection();
+    fixture.destroy();
+    expect(fixture.ownerWindow.clearTimeout).toHaveBeenCalledTimes(2);
+    expect(jest.getTimerCount()).toBe(0);
+    jest.runOnlyPendingTimers();
+    expect(fixture.parse).not.toHaveBeenCalled();
+    expect(fixture.evaluate).not.toHaveBeenCalled();
+  });
+
+  test("destroying one editor leaves another editor's deferred work intact", async () => {
+    const first = await prepare({
+      expandSelection: true,
+      stickCursor: "never",
+    });
+    const second = await prepare({
+      expandSelection: true,
+      stickCursor: "never",
+    });
+    first.changeSelection();
+    second.changeSelection();
+    first.destroy();
+    expect(first.ownerWindow.clearTimeout).toHaveBeenCalledTimes(1);
+    expect(second.ownerWindow.clearTimeout).not.toHaveBeenCalled();
+    expect(jest.getTimerCount()).toBe(1);
+    jest.runOnlyPendingTimers();
+    expect(first.parse).not.toHaveBeenCalled();
+    expect(second.parse).toHaveBeenCalledTimes(1);
+    second.destroy();
   });
 
   test.each([
@@ -149,6 +236,7 @@ describe("EditorSelectionsBehaviourOverride", () => {
         stickCursor: "bullet-and-checkbox",
       });
       const transaction = fixture.state.update({});
+      fixture.update([transaction]);
       expect(transaction.selection).toBeUndefined();
       expect(jest.getTimerCount()).toBe(0);
       jest.runOnlyPendingTimers();

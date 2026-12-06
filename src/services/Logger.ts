@@ -8,7 +8,7 @@ export class Logger {
       return;
     }
 
-    console.info(method, ...args);
+    console.debug(method, ...args);
   }
 
   bind(method: string) {

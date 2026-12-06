@@ -21,7 +21,7 @@ export class BetterListsStyles implements Feature {
   }
 
   async unload() {
-    clearInterval(this.updateBodyClassInterval);
+    window.clearInterval(this.updateBodyClassInterval);
     document.body.classList.remove(BETTER_LISTS_BODY_CLASS);
   }
 
