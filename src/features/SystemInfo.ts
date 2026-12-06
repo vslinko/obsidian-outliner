@@ -92,6 +92,12 @@ export class SystemInfo implements Feature {
       id: "system-info",
       name: "Show System Info",
       callback: this.callback,
+      hotkeys: [
+        {
+          modifiers: ["Mod", "Shift", "Alt"],
+          key: "I",
+        },
+      ],
     });
   }
 

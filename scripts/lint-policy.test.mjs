@@ -81,10 +81,6 @@ for (const [ruleId, source] of [
     "document.body.style.display = 'none';",
   ],
   [
-    "obsidianmd/commands/no-default-hotkeys",
-    "import { Plugin } from 'obsidian'; export function add(plugin: Plugin) { plugin.addCommand({id: 'test', name: 'Test', hotkeys: [{modifiers: ['Mod'], key: 'T'}], callback: () => {}}); }",
-  ],
-  [
     "obsidianmd/settings-tab/prefer-setting-definitions",
     "import { PluginSettingTab } from 'obsidian'; export class Test extends PluginSettingTab { display() {} }",
   ],
@@ -101,6 +97,14 @@ for (const [ruleId, source] of [
     );
   });
 }
+
+test("project policy permits default command hotkeys", async () => {
+  const [result] = await eslint.lintText(
+    "import { Plugin } from 'obsidian'; export function add(plugin: Plugin) { plugin.addCommand({id: 'test', name: 'Test', hotkeys: [{modifiers: ['Mod'], key: 'T'}], callback: () => {}}); }",
+    { filePath: files[0] },
+  );
+  assert.deepEqual(result.messages, []);
+});
 
 test("Node harness uses imported timers without requiring window", async () => {
   const [result] = await eslint.lintText(
