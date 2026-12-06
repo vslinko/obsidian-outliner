@@ -6,6 +6,11 @@ import { fileURLToPath } from "node:url";
 const eslint = new ESLint({
   cwd: fileURLToPath(new URL("../", import.meta.url)),
   overrideConfig: {
+    // These tests repeatedly lint different text at the same path. CI's
+    // single-run optimization assumes immutable files and reuses stale types.
+    languageOptions: {
+      parserOptions: { disallowAutomaticSingleRunInference: true },
+    },
     linterOptions: { noInlineConfig: true },
     rules: { "@typescript-eslint/no-explicit-any": "error" },
   },
