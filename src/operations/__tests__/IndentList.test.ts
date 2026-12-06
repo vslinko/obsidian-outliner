@@ -153,4 +153,24 @@ describe("IndentList operation", () => {
       "- item 1\n  - item 1.1\n  - item 1.2\n- item 2\n  - item 2.1\n  - item 3",
     );
   });
+
+  test("should keep the cursor in place when the number gets shorter", () => {
+    const items = Array.from(
+      { length: 10 },
+      (_, i) => `${i + 1}. item ${i + 1}`,
+    );
+    const root = makeRoot({
+      editor: makeEditor({
+        text: items.join("\n"),
+        cursor: { line: 9, ch: "10. item 10".length },
+      }),
+      settings: makeSettings(),
+    });
+
+    const op = new IndentList(root, "    ");
+    op.perform();
+
+    expect(root.print().split("\n")[9]).toBe("    1. item 10");
+    expect(root.getCursor()).toEqual({ line: 9, ch: "    1. item 10".length });
+  });
 });

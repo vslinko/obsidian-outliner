@@ -18,12 +18,38 @@ export function isRangesIntersects(
 }
 
 export function recalculateNumericBullets(root: Root) {
+  // A new number can be shorter or longer than the old one ("10." -> "1."),
+  // so selections placed after the bullet have to move with the content.
+  function renumber(list: List, bullet: string) {
+    const oldBullet = list.getBullet();
+    const diff = bullet.length - oldBullet.length;
+    list.replateBullet(bullet);
+
+    if (diff === 0) {
+      return;
+    }
+
+    const { line } = list.getFirstLineContentStart();
+    const bulletEnd = list.getFirstLineIndent().length + oldBullet.length;
+    const shift = (pos: Position) =>
+      pos.line === line && pos.ch > bulletEnd
+        ? { line, ch: pos.ch + diff }
+        : pos;
+
+    root.replaceSelections(
+      root.getSelections().map(({ anchor, head }) => ({
+        anchor: shift(anchor),
+        head: shift(head),
+      })),
+    );
+  }
+
   function visit(parent: Root | List) {
     let index = 1;
 
     for (const child of parent.getChildren()) {
       if (/\d+\./.test(child.getBullet())) {
-        child.replateBullet(`${index++}.`);
+        renumber(child, `${index++}.`);
       }
 
       visit(child);
