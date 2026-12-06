@@ -18,6 +18,18 @@ const files = [
   "src/features/SystemInfo.ts",
   "src/services/Logger.ts",
   "src/services/ObsidianSettings.ts",
+  "src/ObsidianOutlinerPlugin.ts",
+  "src/features/VerticalLines.ts",
+  "src/features/DragAndDrop.ts",
+  "src/features/EditorSelectionsBehaviourOverride.ts",
+  "src/features/BetterListsStyles.ts",
+  "src/features/ListsFoldingCommands.ts",
+  "src/features/ListsMovementCommands.ts",
+  "src/features/ReleaseNotesAnnouncement.ts",
+  "src/features/SettingsTab.ts",
+  "src/root/index.ts",
+  "jest/test-globals.d.ts",
+  "jest/wait-for-ready.js",
 ];
 
 // Treat ignored-directive warnings as failures too: restoring a suppression
@@ -40,6 +52,62 @@ test("policy rejects explicit any", async () => {
       ({ ruleId }) => ruleId === "@typescript-eslint/no-explicit-any",
     ),
   );
+});
+
+for (const [ruleId, source] of [
+  ["@typescript-eslint/no-floating-promises", "Promise.resolve();"],
+  [
+    "@typescript-eslint/await-thenable",
+    "async function check() { await 1; } void check;",
+  ],
+  [
+    "@typescript-eslint/no-misused-promises",
+    "import { Plugin } from 'obsidian'; export class Test extends Plugin { async onunload() {} }",
+  ],
+  [
+    "@typescript-eslint/no-unnecessary-type-assertion",
+    "const value = 'test'; export const copy = value as typeof value;",
+  ],
+  [
+    "@typescript-eslint/no-this-alias",
+    "export class Test { self() { const self = this; return self; } }",
+  ],
+  ["no-console", "console.info('loaded');"],
+  ["obsidianmd/no-global-this", "export const root = globalThis;"],
+  ["obsidianmd/prefer-window-timers", "setTimeout(() => {}, 0);"],
+  ["obsidianmd/prefer-create-el", "document.createElement('div');"],
+  [
+    "obsidianmd/no-static-styles-assignment",
+    "document.body.style.display = 'none';",
+  ],
+  [
+    "obsidianmd/commands/no-default-hotkeys",
+    "import { Plugin } from 'obsidian'; export function add(plugin: Plugin) { plugin.addCommand({id: 'test', name: 'Test', hotkeys: [{modifiers: ['Mod'], key: 'T'}], callback: () => {}}); }",
+  ],
+  [
+    "obsidianmd/settings-tab/prefer-setting-definitions",
+    "import { PluginSettingTab } from 'obsidian'; export class Test extends PluginSettingTab { display() {} }",
+  ],
+  [
+    "obsidianmd/settings-tab/prefer-update-over-display",
+    "import { PluginSettingTab } from 'obsidian'; export class Test extends PluginSettingTab { display() {} refresh() { this.display(); } }",
+  ],
+]) {
+  test(`policy rejects ${ruleId}`, async () => {
+    const [result] = await eslint.lintText(source, { filePath: files[0] });
+    assert.ok(
+      result.messages.some((message) => message.ruleId === ruleId),
+      JSON.stringify(result.messages),
+    );
+  });
+}
+
+test("Node harness uses imported timers without requiring window", async () => {
+  const [result] = await eslint.lintText(
+    "const { setTimeout, clearTimeout } = require('node:timers'); clearTimeout(setTimeout(() => {}, 0));",
+    { filePath: "jest/wait-for-ready.js" },
+  );
+  assert.deepEqual(result.messages, []);
 });
 
 for (const directive of [

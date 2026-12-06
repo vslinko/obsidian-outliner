@@ -97,3 +97,33 @@ body.outliner-plugin-dnd:not(.outliner-plugin-dragging) .cm-formatting-list {
 html body.outliner-plugin-dnd.outliner-plugin-dragging {
   cursor: grabbing !important;
 }
+
+.outliner-system-info {
+  overflow: scroll;
+  max-height: 300px;
+}
+
+/* Fixtures are rendered only by the integration-test plugin. */
+.outliner-test-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.outliner-test-icon {
+  display: inline-block;
+  width: 8px;
+  height: 12px;
+}
+
+.outliner-test-action {
+  position: fixed;
+  right: 16px;
+  top: 16px;
+  z-index: 9999;
+}

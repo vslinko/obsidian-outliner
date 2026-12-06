@@ -14,7 +14,7 @@ class ReleaseNotesModal extends Modal {
     super(plugin.app);
   }
 
-  async onOpen() {
+  onOpen() {
     this.titleEl.setText(this.title);
 
     MarkdownRenderer.renderMarkdown(
@@ -22,7 +22,9 @@ class ReleaseNotesModal extends Modal {
       this.contentEl,
       "",
       this.plugin,
-    );
+    ).catch((error: unknown) => {
+      console.error("Failed to render release notes", error);
+    });
   }
 
   onClose() {
@@ -119,7 +121,11 @@ export class ReleaseNotesAnnouncement implements Feature {
       this.plugin,
       modalTitle,
       releaseNotes,
-      this.handleClose,
+      () => {
+        this.handleClose().catch((error: unknown) => {
+          console.error("Failed to save the previous release", error);
+        });
+      },
     );
     this.modal.open();
   };

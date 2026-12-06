@@ -29,7 +29,7 @@ interface TestCodeMirrorEditorInternals {
 
 type TestWindow = Window &
   Pick<
-    typeof globalThis,
+    typeof window,
     "Event" | "KeyboardEvent" | "MouseEvent" | "MutationObserver"
   >;
 
@@ -98,7 +98,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   } | null = null;
 
   wait(time: number) {
-    return new Promise((resolve) => setTimeout(resolve, time));
+    return new Promise((resolve) => window.setTimeout(resolve, time));
   }
 
   executeCommandById(id: string) {
@@ -204,22 +204,24 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     document.execCommand("insertText", false, text);
   }
 
-  async load() {
-    await super.load();
+  async onload() {
+    await super.onload();
 
     (window as TestPluginWindow).ObsidianOutlinerPlugin = this;
 
     if (process.env.TEST_PLATFORM) {
-      setTimeout(async () => {
-        await this.wait(1000);
-        this.connect();
-      }, 0);
+      const timer = window.setTimeout(() => {
+        void this.connect().catch((error: unknown) => {
+          console.error("Failed to connect Outliner test bridge", error);
+        });
+      }, 1000);
+      this.register(() => window.clearTimeout(timer));
     }
   }
 
-  async onunload() {
+  onunload(): void {
     this.clearHandleFixtures();
-    await super.onunload();
+    super.onunload();
 
     delete (window as TestPluginWindow).ObsidianOutlinerPlugin;
   }
@@ -244,7 +246,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       await this.wait(1000);
       if (this.app.workspace.activeLeaf) {
         // TODO: Fix deprecation issue
-        this.app.workspace.activeLeaf.openFile(file);
+        await this.app.workspace.activeLeaf.openFile(file);
         break;
       }
     }
@@ -291,10 +293,30 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     }[keyof RequestData];
 
     const ws = new WebSocket("ws://127.0.0.1:8080/");
-    await this.prepareForTests();
-    ws.send("ready");
+    let closed = false;
+    const close = () => {
+      if (!closed) {
+        closed = true;
+        ws.close();
+      }
+    };
+    // Register ownership before preparation can fail or the plugin can unload.
+    this.register(close);
+    try {
+      await this.prepareForTests();
+      if (closed) return;
+      ws.send("ready");
+    } catch (error) {
+      close();
+      throw error;
+    }
 
-    ws.addEventListener("message", async (event) => {
+    ws.addEventListener("message", (event) => {
+      void handleMessage(event).catch((error: unknown) => {
+        console.error("Failed to handle Outliner test request", error);
+      });
+    });
+    const handleMessage = async (event: MessageEvent<string>) => {
       // The isolated Jest harness owns the wire format; this is a protocol
       // assertion, not additional runtime validation of incoming messages.
       const { id, type, data } = JSON.parse(event.data) as unknown as Request;
@@ -376,7 +398,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       }
 
       ws.send(JSON.stringify({ id, data: result, error }));
-    });
+    };
   }
 
   private async openPopoutEditor() {
@@ -893,7 +915,12 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       content = content.split("\n");
     }
 
-    const acc = content.reduce(
+    const acc = content.reduce<{
+      anchor: MyEditorPosition | null;
+      head: MyEditorPosition | null;
+      lines: string[];
+      folds: number[];
+    }>(
       (acc, line, lineNo) => {
         if (line.includes("#folded")) {
           line = line.replace("#folded", "").trimEnd();
@@ -927,10 +954,10 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
         return acc;
       },
       {
-        anchor: null as MyEditorPosition | null,
-        head: null as MyEditorPosition | null,
-        lines: [] as string[],
-        folds: [] as number[],
+        anchor: null,
+        head: null,
+        lines: [],
+        folds: [],
       },
     );
     if (!acc.anchor) {
@@ -1006,20 +1033,17 @@ class TestHandleFixture {
         toDOM(view: EditorView) {
           trace.push(`widget:toDOM:cached=${!!this.dom}`);
           if (this.dom) return this.dom;
-          const button = view.dom.ownerDocument.createElement("span");
+          const button = view.dom.ownerDocument
+            .createDocumentFragment()
+            .createSpan({ cls: "outliner-test-handle" });
           this.dom = button;
           button.dataset.outlinerTestHandle = "true";
           if (opts.attribute !== false) {
             button.setAttribute("data-outliner-drag-handle", "");
           }
-          button.style.cssText =
-            "display:inline-flex;align-items:center;justify-content:center;width:22px;height:20px;padding:0;vertical-align:middle;user-select:none;";
-          const icon = button.appendChild(
-            view.dom.ownerDocument.createElement("span"),
-          );
+          const icon = button.createSpan({ cls: "outliner-test-icon" });
           icon.dataset.outlinerTestIcon = "true";
           icon.textContent = "•";
-          icon.style.cssText = "display:inline-block;width:8px;height:12px;";
           button.addEventListener("click", onClick);
           button.addEventListener("mouseup", (event) =>
             event.stopPropagation(),
@@ -1078,13 +1102,12 @@ class TestHandleFixture {
 
   focusControl() {
     if (!this.control) {
-      this.control = this.doc.createElement("button");
+      this.control = this.doc.body.createEl("button", {
+        cls: "outliner-test-action",
+      });
       this.control.type = "button";
       this.control.textContent = "Test action";
-      this.control.style.cssText =
-        "position:fixed;right:16px;top:16px;z-index:9999";
       this.control.addEventListener("click", this.onClick);
-      this.doc.body.appendChild(this.control);
     }
     this.control.focus();
   }

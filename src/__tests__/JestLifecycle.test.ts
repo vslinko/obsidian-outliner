@@ -1,6 +1,7 @@
 import { EventEmitter, once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
+import * as timers from "node:timers";
 import vm from "node:vm";
 import WebSocket, { WebSocketServer } from "ws";
 
@@ -41,6 +42,7 @@ function makeLifecycle(
     level: jest.fn(),
   };
   const dependencies: Record<string, unknown> = {
+    "node:timers": timers,
     child_process: effects,
     fs: effects,
     ws: { Server: effects.server },

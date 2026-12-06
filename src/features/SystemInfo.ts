@@ -26,7 +26,7 @@ class SystemInfoModal extends Modal {
     super(app);
   }
 
-  async onOpen() {
+  onOpen() {
     this.titleEl.setText("System Information");
 
     const app = this.app as unknown as AppHiddenProps;
@@ -66,16 +66,17 @@ class SystemInfoModal extends Modal {
 
     const pre = this.contentEl.createEl("pre");
     pre.setText(text);
-    pre.setCssStyles({
-      overflow: "scroll",
-      maxHeight: "300px",
-    });
+    pre.addClass("outliner-system-info");
 
     const button = this.contentEl.createEl("button");
     button.setText("Copy and Close");
     button.onClickEvent(() => {
-      navigator.clipboard.writeText("```json\n" + text + "\n```");
-      this.close();
+      navigator.clipboard
+        .writeText("```json\n" + text + "\n```")
+        .then(() => this.close())
+        .catch((error: unknown) => {
+          console.error("Failed to copy system information", error);
+        });
     });
   }
 }
@@ -91,12 +92,6 @@ export class SystemInfo implements Feature {
       id: "system-info",
       name: "Show System Info",
       callback: this.callback,
-      hotkeys: [
-        {
-          modifiers: ["Mod", "Shift", "Alt"],
-          key: "I",
-        },
-      ],
     });
   }
 
