@@ -322,6 +322,9 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
           case "getNativeListTarget":
             result = await this.getNativeListTarget(data);
             break;
+          case "getListGuideSnapshot":
+            result = await this.getListGuideSnapshot(data);
+            break;
           case "getDragAndDropSnapshot":
             result = await this.getDragAndDropSnapshot();
             break;
@@ -748,6 +751,59 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       hit: hit?.outerHTML.slice(0, 500),
       matches: !!hit && (hit === target || target.contains(hit)),
       livePreview: !!view.dom.closest(".is-live-preview"),
+    };
+  }
+
+  private async getListGuideSnapshot(opts: { source: boolean }) {
+    const markdown = this.app.workspace.getActiveViewOfType(MarkdownView);
+    await markdown.leaf.setViewState({
+      type: "markdown",
+      state: { ...markdown.getState(), mode: "source", source: opts.source },
+    });
+    this.editor = new MyEditor(markdown.editor);
+    // The body-class setting is synchronized once per second.
+    const view: EditorView = (this.editor as any).view;
+    const doc = view.dom.ownerDocument;
+    const win = doc.defaultView;
+    const deadline = Date.now() + 1500;
+    while (
+      doc.body.classList.contains("outliner-plugin-vertical-lines") !==
+        this.settings.verticalLines &&
+      Date.now() < deadline
+    ) {
+      await this.wait(20);
+    }
+    await this.wait(100);
+    return {
+      livePreview: !!view.dom.closest(".is-live-preview"),
+      enabled: doc.body.classList.contains("outliner-plugin-vertical-lines"),
+      lines: Array.from(view.contentDOM.querySelectorAll(".cm-line")).map(
+        (line) => ({
+          text: line.textContent,
+          rect: line.getBoundingClientRect().toJSON(),
+          nativeGuides: Array.from(line.querySelectorAll(".cm-indent")).map(
+            (indent) => {
+              const style = win.getComputedStyle(indent, "::before");
+              return {
+                content: style.content,
+                borderWidth: style.borderInlineEndWidth,
+                borderStyle: style.borderInlineEndStyle,
+                borderColor: style.borderInlineEndColor,
+                width: style.width,
+                height: style.height,
+              };
+            },
+          ),
+        }),
+      ),
+      outlinerGuides: Array.from(
+        view.dom.querySelectorAll(".outliner-plugin-list-line"),
+      )
+        .filter((line) => {
+          const rect = line.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        })
+        .map((line) => line.getBoundingClientRect().toJSON()),
     };
   }
 
