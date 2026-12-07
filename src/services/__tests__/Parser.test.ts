@@ -114,6 +114,28 @@ describe("parseList", () => {
     expect(parser.parse(editor, { line: 4, ch: 1 })).toBeNull();
   });
 
+  test.each([
+    ["```md\n- parent\n  - child\n```", 1],
+    ["```md\n- parent\n  - child\n```", 2],
+    ["~~~\n- parent\n~~~", 1],
+    ["text\n```\n1. one\n```\n- after", 2],
+  ])(
+    "should not parse list-looking lines inside a fenced code block (%j, line %i)",
+    (text, line) => {
+      const editor = makeEditor({ text, cursor: { line, ch: 2 } });
+      expect(makeParser().parse(editor)).toBeNull();
+    },
+  );
+
+  test("should still parse lists around and holding fenced code blocks", () => {
+    const text = "```\ncode\n```\n- a\n  ```\n  x\n  ```\n- b";
+    const parser = makeParser();
+    for (const line of [3, 6, 7]) {
+      const editor = makeEditor({ text, cursor: { line, ch: 2 } });
+      expect(parser.parse(editor)).not.toBeNull();
+    }
+  });
+
   test("should leave consecutive separators and orphaned children outside either list", () => {
     const text = "- parent\n  - child\n  \n \n  - orphan\n- last\n- tail";
     const parser = makeParser();
