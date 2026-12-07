@@ -9,6 +9,7 @@ const optionalCheckboxRe = `(?:${checkboxRe})?`;
 
 const listItemWithoutSpacesRe = new RegExp(`^${bulletSignRe}( |\t)`);
 const listItemRe = new RegExp(`^[ \t]*${bulletSignRe}( |\t)`);
+const fenceRe = /^[ \t]*(?:(?:[-*+]|\d+\.)[ \t]+)?(```+|~~~+)/;
 const stringWithSpacesRe = new RegExp(`^[ \t]+`);
 const parseListItemRe = new RegExp(
   `^([ \t]*)(${bulletSignRe})( |\t)(${optionalCheckboxRe})(.*)$`,
@@ -67,7 +68,29 @@ export class Parser {
   }
 
   parse(editor: Reader, cursor = editor.getCursor()): Root | null {
+    if (this.isInsideFencedCodeBlock(editor, cursor.line)) {
+      return null;
+    }
+
     return this.parseWithLimits(editor, cursor.line, 0, editor.lastLine());
+  }
+
+  private isInsideFencedCodeBlock(editor: Reader, line: number): boolean {
+    let fence: string | null = null;
+
+    for (let i = 0; i <= line; i++) {
+      const marker = editor.getLine(i).match(fenceRe)?.[1];
+      if (!marker) {
+        continue;
+      }
+      if (fence === null) {
+        fence = marker[0];
+      } else if (fence === marker[0]) {
+        fence = null;
+      }
+    }
+
+    return fence !== null;
   }
 
   private parseWithLimits(
