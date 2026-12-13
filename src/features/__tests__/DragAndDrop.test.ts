@@ -14,6 +14,68 @@ jest.mock(
 );
 jest.mock("../../editor", () => ({ getEditorFromState: jest.fn() }));
 
+test("creates and cleans each drop overlay in its owning document", () => {
+  function makeElement(doc: any): any {
+    const classes = new Set<string>();
+    return {
+      ownerDocument: doc,
+      children: [],
+      style: {},
+      classList: {
+        add: (name: string) => classes.add(name),
+        remove: (name: string) => classes.delete(name),
+        contains: (name: string) => classes.has(name),
+      },
+      createDiv({ cls }: { cls: string }) {
+        const child = makeElement(this.ownerDocument);
+        child.classList.add(cls);
+        this.children.push(child);
+        return child;
+      },
+      hide() {
+        this.style.display = "none";
+      },
+      remove: jest.fn(),
+    };
+  }
+  function makeDocument() {
+    const doc: any = {
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      defaultView: {
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+      },
+    };
+    doc.body = makeElement(doc);
+    return doc;
+  }
+  const feature = new DragAndDrop(
+    {} as any,
+    { dragAndDrop: true } as any,
+    {} as any,
+    {} as any,
+    {} as any,
+  ) as any;
+  const documents = [makeDocument(), makeDocument()];
+  for (const doc of documents) {
+    feature.registerDocument(doc);
+    const context = feature.contextsByDocument.get(doc);
+    expect(doc.body.children).toEqual([context.dropZone]);
+    expect(context.dropZone.children).toEqual([context.dropZonePadding]);
+    expect(context.dropZone.ownerDocument).toBe(doc);
+    expect(context.dropZonePadding.ownerDocument).toBe(doc);
+    expect(context.dropZone.style.display).toBe("none");
+    feature.unregisterDocument(doc);
+    expect(context.dropZone.remove).toHaveBeenCalledTimes(1);
+    expect(doc.defaultView.removeEventListener).toHaveBeenCalledWith(
+      "blur",
+      expect.any(Function),
+    );
+  }
+  expect(feature.contextsByDocument.size).toBe(0);
+});
+
 function prepareDrag() {
   const text = "- one\n- two";
   const reader = makeEditor({ text, cursor: { line: 0, ch: 0 } });
@@ -49,7 +111,13 @@ function prepareDrag() {
   };
   const context = {
     document,
-    dropZone: { style: { display: "none" }, remove: jest.fn() },
+    dropZone: {
+      style: { display: "none" },
+      hide() {
+        this.style.display = "none";
+      },
+      remove: jest.fn(),
+    },
   };
   const view = {
     state: EditorState.create({ doc: text }),

@@ -9,9 +9,16 @@ export interface ObsidianFoldSettings {
   foldIndent: boolean;
 }
 
+interface HiddenObsidianConfig {
+  legacyEditor?: boolean;
+  cssTheme?: string;
+  useTab?: boolean;
+  tabSize?: number;
+  foldIndent?: boolean;
+}
+
 function getHiddenObsidianConfig(app: App) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (app.vault as any).config;
+  return (app.vault as unknown as { config?: HiddenObsidianConfig }).config;
 }
 
 export class ObsidianSettings {

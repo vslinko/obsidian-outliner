@@ -43,8 +43,6 @@ export default class ObsidianOutlinerPlugin extends Plugin {
   private imeDetector: IMEDetector;
 
   async onload() {
-    console.log(`Loading obsidian-outliner`);
-
     await this.prepareSettings();
 
     this.obsidianSettings = new ObsidianSettings(this.app);
@@ -173,13 +171,18 @@ export default class ObsidianOutlinerPlugin extends Plugin {
     }
   }
 
-  async onunload() {
-    console.log(`Unloading obsidian-outliner`);
-
-    await this.imeDetector.unload();
-
-    for (const feature of this.features) {
-      await feature.unload();
+  onunload(): void {
+    // Obsidian does not await onunload. Start every cleanup synchronously so
+    // one asynchronous failure cannot prevent the remaining features unloading.
+    if (this.imeDetector) {
+      void this.imeDetector.unload().catch((error: unknown) => {
+        console.error("Failed to unload Outliner IME detector", error);
+      });
+    }
+    for (const feature of this.features ?? []) {
+      void feature.unload().catch((error: unknown) => {
+        console.error("Failed to unload Outliner feature", error);
+      });
     }
   }
 

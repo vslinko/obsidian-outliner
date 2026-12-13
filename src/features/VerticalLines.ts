@@ -25,7 +25,8 @@ interface LineData {
 }
 
 class VerticalLinesPluginValue implements PluginValue {
-  private scheduled: ReturnType<typeof setTimeout>;
+  private scheduled: number;
+  private editorWait: number;
   private scroller: HTMLElement;
   private contentContainer: HTMLElement;
   private editor: MyEditor;
@@ -49,7 +50,7 @@ class VerticalLinesPluginValue implements PluginValue {
   private waitForEditor = () => {
     const editor = getEditorFromState(this.view.state);
     if (!editor) {
-      setTimeout(this.waitForEditor, 0);
+      this.editorWait = this.view.dom.win.setTimeout(this.waitForEditor, 0);
       return;
     }
     this.editor = editor;
@@ -57,16 +58,12 @@ class VerticalLinesPluginValue implements PluginValue {
   };
 
   private prepareDom() {
-    this.contentContainer = document.createElement("div");
-    this.contentContainer.classList.add(
-      "outliner-plugin-list-lines-content-container",
-    );
-
-    this.scroller = document.createElement("div");
-    this.scroller.classList.add("outliner-plugin-list-lines-scroller");
-
-    this.scroller.appendChild(this.contentContainer);
-    this.view.dom.appendChild(this.scroller);
+    this.scroller = this.view.dom.createDiv({
+      cls: "outliner-plugin-list-lines-scroller",
+    });
+    this.contentContainer = this.scroller.createDiv({
+      cls: "outliner-plugin-list-lines-content-container",
+    });
   }
 
   private onScroll = (e: Event) => {
@@ -75,8 +72,8 @@ class VerticalLinesPluginValue implements PluginValue {
   };
 
   private scheduleRecalculate = () => {
-    clearTimeout(this.scheduled);
-    this.scheduled = setTimeout(this.calculate, 0);
+    this.view.dom.win.clearTimeout(this.scheduled);
+    this.scheduled = this.view.dom.win.setTimeout(this.calculate, 0);
   };
 
   update(update: ViewUpdate) {
@@ -280,37 +277,37 @@ class VerticalLinesPluginValue implements PluginValue {
       cmSizerChildrenSumHeight += cmSizer.children[i].clientHeight;
     }
 
-    this.scroller.style.top = cmScroll.offsetTop + "px";
-    this.contentContainer.style.height = cmSizerChildrenSumHeight + "px";
-    this.contentContainer.style.marginLeft =
-      cmContentContainer.offsetLeft + "px";
-    this.contentContainer.style.marginTop =
-      (cmContent.firstElementChild as HTMLElement).offsetTop - 24 + "px";
+    this.scroller.setCssStyles({ top: cmScroll.offsetTop + "px" });
+    this.contentContainer.setCssStyles({
+      height: cmSizerChildrenSumHeight + "px",
+      marginLeft: cmContentContainer.offsetLeft + "px",
+      marginTop:
+        (cmContent.firstElementChild as HTMLElement).offsetTop - 24 + "px",
+    });
 
     for (let i = 0; i < this.lines.length; i++) {
       if (this.lineElements.length === i) {
-        const e = document.createElement("div");
-        e.classList.add("outliner-plugin-list-line");
+        const e = this.contentContainer.createDiv({
+          cls: "outliner-plugin-list-line",
+        });
         e.dataset.index = String(i);
         e.addEventListener("mousedown", this.onClick);
-        this.contentContainer.appendChild(e);
         this.lineElements.push(e);
       }
 
       const l = this.lines[i];
       const e = this.lineElements[i];
-      e.style.top = l.top + "px";
-      e.style.left = l.left + "px";
-      e.style.height = l.height;
-      e.style.display = "block";
+      e.setCssStyles({
+        top: l.top + "px",
+        left: l.left + "px",
+        height: l.height,
+      });
+      e.show();
     }
 
     for (let i = this.lines.length; i < this.lineElements.length; i++) {
       const e = this.lineElements[i];
-      e.style.top = "0px";
-      e.style.left = "0px";
-      e.style.height = "0px";
-      e.style.display = "none";
+      e.hide();
     }
   }
 
@@ -318,7 +315,8 @@ class VerticalLinesPluginValue implements PluginValue {
     this.settings.removeCallback(this.scheduleRecalculate);
     this.view.scrollDOM.removeEventListener("scroll", this.onScroll);
     this.view.dom.removeChild(this.scroller);
-    clearTimeout(this.scheduled);
+    this.view.dom.win.clearTimeout(this.scheduled);
+    this.view.dom.win.clearTimeout(this.editorWait);
   }
 }
 
@@ -352,7 +350,7 @@ export class VerticalLines implements Feature {
   }
 
   async unload() {
-    clearInterval(this.updateBodyClassInterval);
+    window.clearInterval(this.updateBodyClassInterval);
     document.body.classList.remove(VERTICAL_LINES_BODY_CLASS);
   }
 

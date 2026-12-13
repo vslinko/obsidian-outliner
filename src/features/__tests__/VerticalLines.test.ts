@@ -8,9 +8,26 @@ jest.mock("obsidian", () => ({}), { virtual: true });
 jest.mock("../../editor", () => ({ getEditorFromState: jest.fn() }));
 
 // Only the DOM surface used by VerticalLines; layout is supplied by the view.
-function makeElement(): any {
+function makeElement(doc = (globalThis as any).document): any {
   return {
+    ownerDocument: doc,
+    win: doc?.defaultView,
     children: [],
+    createDiv({ cls }: { cls: string }) {
+      const child = makeElement(this.ownerDocument);
+      child.classList.add(cls);
+      this.appendChild(child);
+      return child;
+    },
+    setCssStyles(styles: object) {
+      Object.assign(this.style, styles);
+    },
+    show() {
+      delete this.style.display;
+    },
+    hide() {
+      this.style.display = "none";
+    },
     style: {},
     dataset: {},
     classList: {
@@ -36,7 +53,10 @@ function makeElement(): any {
   };
 }
 
-async function prepareLines() {
+async function prepareLines(
+  editorReady = true,
+  doc = (globalThis as any).document,
+) {
   const text = "- first\n  - nested\n    - leaf\n- second\n  - sibling leaf";
   const lines = text.split("\n");
   const offsets = lines.map((_, i) =>
@@ -54,7 +74,9 @@ async function prepareLines() {
       getZoomRange: (): null => null,
     },
   );
-  jest.mocked(getEditorFromState).mockReturnValue(editor as any);
+  jest
+    .mocked(getEditorFromState)
+    .mockReturnValue(editorReady ? (editor as any) : null);
   const settings = Object.assign(makeSettings(), {
     verticalLines: true,
     onChange: jest.fn(),
@@ -77,7 +99,7 @@ async function prepareLines() {
   contentDOM.appendChild(makeElement());
   const view = {
     state: {},
-    dom: makeElement(),
+    dom: makeElement(doc),
     scrollDOM: makeElement(),
     contentDOM,
     viewport: { from: 0, to: text.length },
@@ -96,7 +118,7 @@ async function prepareLines() {
   const value = extension.create(view);
   const container = view.dom.children[0].children[0];
   const visibleLines = () =>
-    container.children.filter((line: any) => line.style.display === "block");
+    container.children.filter((line: any) => line.style.display !== "none");
   const redraw = (update: object = { geometryChanged: true }) => {
     value.update(update);
     jest.advanceTimersByTime(0);
@@ -106,7 +128,7 @@ async function prepareLines() {
     await feature.unload();
   };
 
-  return { view, value, offsets, visibleLines, redraw, destroy };
+  return { view, value, editor, offsets, visibleLines, redraw, destroy };
 }
 
 describe("vertical lines tolerate unavailable coordinates (#601)", () => {
@@ -114,7 +136,7 @@ describe("vertical lines tolerate unavailable coordinates (#601)", () => {
     jest.useFakeTimers();
     (globalThis as any).window = globalThis;
     (globalThis as any).document = {
-      createElement: makeElement,
+      defaultView: globalThis,
       body: makeElement(),
     };
   });
@@ -125,6 +147,51 @@ describe("vertical lines tolerate unavailable coordinates (#601)", () => {
     delete (globalThis as any).window;
     delete (globalThis as any).document;
     jest.clearAllMocks();
+  });
+
+  test("creates overlays and schedules recalculation in the editor's popout window", async () => {
+    const win = {
+      setTimeout: jest.fn((callback: () => void, delay: number) =>
+        setTimeout(callback, delay),
+      ),
+      clearTimeout: jest.fn((timer: ReturnType<typeof setTimeout>) =>
+        clearTimeout(timer),
+      ),
+    };
+    const doc = { defaultView: win };
+    const fixture = await prepareLines(true, doc);
+    expect(win.setTimeout).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(0);
+    const scroller = fixture.view.dom.children[0];
+    const container = scroller.children[0];
+    expect(scroller.ownerDocument).toBe(doc);
+    expect(container.ownerDocument).toBe(doc);
+    expect(fixture.visibleLines()).toHaveLength(3);
+    expect(
+      fixture.visibleLines().every((line: any) => line.ownerDocument === doc),
+    ).toBe(true);
+    fixture.value.update({ geometryChanged: true });
+    await fixture.destroy();
+    expect(win.clearTimeout).toHaveBeenCalled();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  test("destroy cancels the editor-readiness retry in its owning window", async () => {
+    const win = {
+      setTimeout: jest.fn((callback: () => void, delay: number) =>
+        setTimeout(callback, delay),
+      ),
+      clearTimeout: jest.fn((timer: ReturnType<typeof setTimeout>) =>
+        clearTimeout(timer),
+      ),
+    };
+    const fixture = await prepareLines(false, { defaultView: win });
+    expect(jest.getTimerCount()).toBe(2); // Readiness retry + body interval.
+    const lookupCount = jest.mocked(getEditorFromState).mock.calls.length;
+    await fixture.destroy();
+    expect(jest.getTimerCount()).toBe(0);
+    jest.runOnlyPendingTimers();
+    expect(getEditorFromState).toHaveBeenCalledTimes(lookupCount);
   });
 
   test("null at an offscreen ancestor skips its subtree but not a measurable sibling", async () => {

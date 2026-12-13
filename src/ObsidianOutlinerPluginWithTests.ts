@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { MarkdownView, WorkspaceLeaf } from "obsidian";
 
 import { Compartment, StateEffect, StateField } from "@codemirror/state";
@@ -11,6 +10,59 @@ import {
 
 import ObsidianOutlinerPlugin from "./ObsidianOutlinerPlugin";
 import { MyEditor, MyEditorPosition } from "./editor";
+import { Root } from "./root";
+import { Parser } from "./services/Parser";
+import { Settings } from "./services/Settings";
+
+// Keep access to private/undocumented APIs local to the test bridge.
+interface TestAppInternals {
+  commands: { executeCommandById(id: string): void };
+}
+
+interface TestEditorInternals {
+  readonly view: EditorView;
+}
+
+interface TestCodeMirrorEditorInternals {
+  readonly cm: EditorView;
+}
+
+type TestWindow = Window &
+  Pick<
+    typeof window,
+    "Event" | "KeyboardEvent" | "MouseEvent" | "MutationObserver"
+  >;
+
+type TestPluginWindow = Window & {
+  ObsidianOutlinerPlugin?: ObsidianOutlinerPluginWithTests;
+};
+
+type SettingValues = ReturnType<Settings["getValues"]>;
+type SettingCommand = {
+  [K in keyof SettingValues]: { k: K; v: SettingValues[K] };
+}[keyof SettingValues];
+
+interface TestSettingsInternals {
+  set<K extends keyof SettingValues>(key: K, value: SettingValues[K]): void;
+}
+
+interface TestDragAndDropInternals {
+  readonly contextsByDocument: ReadonlyMap<Document, unknown>;
+  readonly preStart: { readonly document: Document } | null;
+  readonly state: {
+    readonly dropVariant: {
+      readonly whereToMove: "after" | "before" | "inside";
+    } | null;
+    readonly context: { readonly document: Document };
+    readonly root: Pick<Root, "getContentStart">;
+    readonly editor: MyEditor;
+  } | null;
+  readonly parser: Pick<Parser, "parse">;
+}
+
+interface TestPluginInternals {
+  readonly features: readonly { readonly contextsByDocument?: unknown }[];
+}
 
 const keysMap: { [key: string]: number } = {
   Backspace: 8,
@@ -46,15 +98,15 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   } | null = null;
 
   wait(time: number) {
-    return new Promise((resolve) => setTimeout(resolve, time));
+    return new Promise((resolve) => window.setTimeout(resolve, time));
   }
 
   executeCommandById(id: string) {
-    (this.app as any).commands.executeCommandById(id);
+    (this.app as unknown as TestAppInternals).commands.executeCommandById(id);
   }
 
-  setSetting({ k, v }: { k: string; v: any }) {
-    (this.settings as any).set(k, v);
+  setSetting({ k, v }: SettingCommand) {
+    (this.settings as unknown as TestSettingsInternals).set(k, v);
   }
 
   resetSettings() {
@@ -131,8 +183,8 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   }
 
   private dispatchKeydown(e: KeyboardEvent) {
-    const view: EditorView = (this.editor as any).view;
-    const win = view.dom.ownerDocument.defaultView as any;
+    const view = (this.editor as unknown as TestEditorInternals).view;
+    const win = view.dom.ownerDocument.defaultView as TestWindow;
     const event = new win.KeyboardEvent("keydown", {
       key: e.key,
       code: e.code,
@@ -152,24 +204,26 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     document.execCommand("insertText", false, text);
   }
 
-  async load() {
-    await super.load();
+  async onload() {
+    await super.onload();
 
-    (window as any).ObsidianOutlinerPlugin = this;
+    (window as TestPluginWindow).ObsidianOutlinerPlugin = this;
 
     if (process.env.TEST_PLATFORM) {
-      setTimeout(async () => {
-        await this.wait(1000);
-        this.connect();
-      }, 0);
+      const timer = window.setTimeout(() => {
+        void this.connect().catch((error: unknown) => {
+          console.error("Failed to connect Outliner test bridge", error);
+        });
+      }, 1000);
+      this.register(() => window.clearTimeout(timer));
     }
   }
 
-  async onunload() {
+  onunload(): void {
     this.clearHandleFixtures();
-    await super.onunload();
+    super.onunload();
 
-    delete (window as any).ObsidianOutlinerPlugin;
+    delete (window as TestPluginWindow).ObsidianOutlinerPlugin;
   }
 
   protected async prepareSettings() {
@@ -192,7 +246,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       await this.wait(1000);
       if (this.app.workspace.activeLeaf) {
         // TODO: Fix deprecation issue
-        this.app.workspace.activeLeaf.openFile(file);
+        await this.app.workspace.activeLeaf.openFile(file);
         break;
       }
     }
@@ -204,15 +258,71 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   }
 
   async connect() {
+    type RequestData = {
+      applyState: State | string | string[];
+      selectTestEditor: Parameters<
+        ObsidianOutlinerPluginWithTests["selectTestEditor"]
+      >[0];
+      testHandle: TestHandleCommand;
+      getNativeListTarget: Parameters<
+        ObsidianOutlinerPluginWithTests["getNativeListTarget"]
+      >[0];
+      replaceFromDropInvalidationEditor: string;
+      simulateKeydown: string;
+      insertText: string;
+      executeCommandById: string;
+      drag: Parameters<ObsidianOutlinerPluginWithTests["drag"]>[0];
+      move: Parameters<ObsidianOutlinerPluginWithTests["move"]>[0];
+      setSetting: SettingCommand;
+      parseState: string | string[];
+    } & Record<
+      | "openPopoutEditor"
+      | "closePopoutEditor"
+      | "getDragAndDropSnapshot"
+      | "simulateWindowBlur"
+      | "openDropInvalidationEditor"
+      | "getDropInvalidationObservations"
+      | "closeDropInvalidationEditor"
+      | "drop"
+      | "resetSettings"
+      | "getCurrentState",
+      unknown
+    >;
+    type Request = {
+      [K in keyof RequestData]: { id: unknown; type: K; data: RequestData[K] };
+    }[keyof RequestData];
+
     const ws = new WebSocket("ws://127.0.0.1:8080/");
-    await this.prepareForTests();
-    ws.send("ready");
+    let closed = false;
+    const close = () => {
+      if (!closed) {
+        closed = true;
+        ws.close();
+      }
+    };
+    // Register ownership before preparation can fail or the plugin can unload.
+    this.register(close);
+    try {
+      await this.prepareForTests();
+      if (closed) return;
+      ws.send("ready");
+    } catch (error) {
+      close();
+      throw error;
+    }
 
-    ws.addEventListener("message", async (event) => {
-      const { id, type, data } = JSON.parse(event.data);
+    ws.addEventListener("message", (event) => {
+      void handleMessage(event).catch((error: unknown) => {
+        console.error("Failed to handle Outliner test request", error);
+      });
+    });
+    const handleMessage = async (event: MessageEvent<string>) => {
+      // The isolated Jest harness owns the wire format; this is a protocol
+      // assertion, not additional runtime validation of incoming messages.
+      const { id, type, data } = JSON.parse(event.data) as unknown as Request;
 
-      let result;
-      let error;
+      let result: unknown;
+      let error: string | undefined;
 
       try {
         switch (type) {
@@ -288,7 +398,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       }
 
       ws.send(JSON.stringify({ id, data: result, error }));
-    });
+    };
   }
 
   private async openPopoutEditor() {
@@ -318,7 +428,9 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
       const markdownView = this.popoutLeaf.view as MarkdownView;
-      const view: EditorView | undefined = (markdownView.editor as any)?.cm;
+      const view = (
+        markdownView.editor as unknown as TestCodeMirrorEditorInternals
+      )?.cm;
       if (
         view?.dom.isConnected &&
         view.dom.ownerDocument !== document &&
@@ -343,7 +455,8 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
 
     const win = this.popoutLeaf.getContainer().win;
     const view: EditorView = (
-      (this.popoutLeaf.view as MarkdownView).editor as any
+      (this.popoutLeaf.view as MarkdownView)
+        .editor as unknown as TestCodeMirrorEditorInternals
     ).cm;
     this.handleFixtures.get(view)?.clear();
     this.handleFixtures.delete(view);
@@ -383,29 +496,34 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       if (leaf) {
         this.app.workspace.setActiveLeaf(leaf, { focus: true });
       }
-      ((this.editor as any).view as EditorView).focus();
+      (this.editor as unknown as TestEditorInternals).view.focus();
     }
   }
 
   private getDragAndDropFeature() {
     // Read-only introspection is deliberately confined to the test bridge.
-    const feature = (this as any).features.find(
-      (candidate: any) => candidate.contextsByDocument instanceof Map,
+    const feature = (this as unknown as TestPluginInternals).features.find(
+      (candidate) => candidate.contextsByDocument instanceof Map,
     );
     if (!feature) {
       throw new Error("Drag-and-drop feature not loaded");
     }
-    return feature;
+    return feature as unknown as TestDragAndDropInternals;
   }
 
   private async openDropInvalidationEditor() {
     if (this.dropInvalidation) {
       throw new Error("A drop-invalidation editor is already open");
     }
-    const sourceView: EditorView = (this.editor as any).view;
+    const sourceView = (this.editor as unknown as TestEditorInternals).view;
     let sourceLeaf: WorkspaceLeaf | null = null;
     this.app.workspace.iterateAllLeaves((leaf) => {
-      if (((leaf.view as MarkdownView).editor as any)?.cm === sourceView) {
+      if (
+        (
+          (leaf.view as MarkdownView)
+            .editor as unknown as TestCodeMirrorEditorInternals
+        )?.cm === sourceView
+      ) {
         sourceLeaf = leaf;
       }
     });
@@ -433,7 +551,8 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     const deadline = Date.now() + 5000;
     while (Date.now() < deadline) {
       const secondaryView: EditorView | undefined = (
-        (leaf.view as MarkdownView).editor as any
+        (leaf.view as MarkdownView)
+          .editor as unknown as TestCodeMirrorEditorInternals
       )?.cm;
       if (
         secondaryView?.dom.isConnected &&
@@ -449,7 +568,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
           }
           const win = doc.defaultView;
           // Notices expire, so keep their history through the recovery gesture.
-          const observer = new (win as any).MutationObserver(() => {
+          const observer = new (win as TestWindow).MutationObserver(() => {
             for (const notice of Array.from(doc.querySelectorAll(".notice"))) {
               const text = notice.textContent.trim();
               if (!session.existingNotices.has(notice) && text) {
@@ -554,7 +673,9 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     // Let CodeMirror render decoration changes before observing the DOM.
     await this.wait(20);
     const feature = this.getDragAndDropFeature();
-    const mainView: EditorView = ((this.mainEditor || this.editor) as any).view;
+    const mainView = (
+      (this.mainEditor || this.editor) as unknown as TestEditorInternals
+    ).view;
     const mainDocument = mainView.dom.ownerDocument;
     const nameOf = (doc: Document): "main" | "popout" =>
       doc === mainDocument ? "main" : "popout";
@@ -599,11 +720,12 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       this.clearHandleFixtures();
       return;
     }
-    const view: EditorView = (this.editor as any).view;
+    const view = (this.editor as unknown as TestEditorInternals).view;
     if (opts.action === "install") {
       this.handleFixtures.get(view)?.clear();
-      const mainView: EditorView = ((this.mainEditor || this.editor) as any)
-        .view;
+      const mainView = (
+        (this.mainEditor || this.editor) as unknown as TestEditorInternals
+      ).view;
       view.dom.ownerDocument.documentElement.dataset.outlinerTestWindow =
         view.dom.ownerDocument === mainView.dom.ownerDocument
           ? "main"
@@ -628,7 +750,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     kind: "fold" | "bullet";
   }) {
     await this.wait(50);
-    const view: EditorView = (this.editor as any).view;
+    const view = (this.editor as unknown as TestEditorInternals).view;
     const doc = view.dom.ownerDocument;
     doc.documentElement.dataset.outlinerTestWindow = "main";
     const node = view.domAtPos(view.state.doc.line(opts.line + 1).from).node;
@@ -652,17 +774,17 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   }
 
   private simulateWindowBlur() {
-    const view: EditorView = (this.editor as any).view;
-    const win = view.dom.ownerDocument.defaultView as any;
+    const view = (this.editor as unknown as TestEditorInternals).view;
+    const win = view.dom.ownerDocument.defaultView as TestWindow;
     win.dispatchEvent(new win.Event("blur"));
   }
 
   private drag(opts: { from: { line: number; ch: number } }) {
-    const view: EditorView = (this.editor as any).view;
+    const view = (this.editor as unknown as TestEditorInternals).view;
     const coords = view.coordsAtPos(this.editor.posToOffset(opts.from));
     const x = coords.left;
     const y = coords.top;
-    const win = view.dom.ownerDocument.defaultView as any;
+    const win = view.dom.ownerDocument.defaultView as TestWindow;
     const e = new win.MouseEvent("mousedown", {
       screenX: x,
       screenY: y,
@@ -690,12 +812,12 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     offsetY: number;
     buttons?: number;
   }) {
-    const view: EditorView = (this.editor as any).view;
+    const view = (this.editor as unknown as TestEditorInternals).view;
     const coords = view.coordsAtPos(this.editor.posToOffset(opts.to));
     const x = coords.left + opts.offsetX;
     const y = coords.top + opts.offsetY;
     const doc = view.dom.ownerDocument;
-    const win = doc.defaultView as any;
+    const win = doc.defaultView as TestWindow;
     const e = new win.MouseEvent("mousemove", {
       screenX: x,
       screenY: y,
@@ -710,8 +832,8 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   }
 
   private drop() {
-    const view: EditorView = (this.editor as any).view;
-    const win = view.dom.ownerDocument.defaultView as any;
+    const view = (this.editor as unknown as TestEditorInternals).view;
+    const win = view.dom.ownerDocument.defaultView as TestWindow;
     const e = new win.MouseEvent("mouseup", {
       button: 0,
       buttons: 0,
@@ -747,6 +869,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   async applyState(state: string[]): Promise<void>;
   async applyState(state: string): Promise<void>;
   async applyState(state: State): Promise<void>;
+  async applyState(state: State | string | string[]): Promise<void>;
   async applyState(state: State | string | string[]) {
     if (typeof state === "string") {
       state = state.split("\n");
@@ -786,12 +909,18 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
 
   parseState(content: string[]): State;
   parseState(content: string): State;
+  parseState(content: string | string[]): State;
   parseState(content: string | string[]): State {
     if (typeof content === "string") {
       content = content.split("\n");
     }
 
-    const acc = content.reduce(
+    const acc = content.reduce<{
+      anchor: MyEditorPosition | null;
+      head: MyEditorPosition | null;
+      lines: string[];
+      folds: number[];
+    }>(
       (acc, line, lineNo) => {
         if (line.includes("#folded")) {
           line = line.replace("#folded", "").trimEnd();
@@ -825,10 +954,10 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
         return acc;
       },
       {
-        anchor: null as MyEditorPosition | null,
-        head: null as MyEditorPosition | null,
-        lines: [] as string[],
-        folds: [] as number[],
+        anchor: null,
+        head: null,
+        lines: [],
+        folds: [],
       },
     );
     if (!acc.anchor) {
@@ -904,20 +1033,17 @@ class TestHandleFixture {
         toDOM(view: EditorView) {
           trace.push(`widget:toDOM:cached=${!!this.dom}`);
           if (this.dom) return this.dom;
-          const button = view.dom.ownerDocument.createElement("span");
+          const button = view.dom.ownerDocument
+            .createDocumentFragment()
+            .createSpan({ cls: "outliner-test-handle" });
           this.dom = button;
           button.dataset.outlinerTestHandle = "true";
           if (opts.attribute !== false) {
             button.setAttribute("data-outliner-drag-handle", "");
           }
-          button.style.cssText =
-            "display:inline-flex;align-items:center;justify-content:center;width:22px;height:20px;padding:0;vertical-align:middle;user-select:none;";
-          const icon = button.appendChild(
-            view.dom.ownerDocument.createElement("span"),
-          );
+          const icon = button.createSpan({ cls: "outliner-test-icon" });
           icon.dataset.outlinerTestIcon = "true";
           icon.textContent = "•";
-          icon.style.cssText = "display:inline-block;width:8px;height:12px;";
           button.addEventListener("click", onClick);
           button.addEventListener("mouseup", (event) =>
             event.stopPropagation(),
@@ -976,13 +1102,12 @@ class TestHandleFixture {
 
   focusControl() {
     if (!this.control) {
-      this.control = this.doc.createElement("button");
+      this.control = this.doc.body.createEl("button", {
+        cls: "outliner-test-action",
+      });
       this.control.type = "button";
       this.control.textContent = "Test action";
-      this.control.style.cssText =
-        "position:fixed;right:16px;top:16px;z-index:9999";
       this.control.addEventListener("click", this.onClick);
-      this.doc.body.appendChild(this.control);
     }
     this.control.focus();
   }
