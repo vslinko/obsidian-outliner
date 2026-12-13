@@ -81,17 +81,30 @@ class Connection {
     });
   }
 
+  async evaluate(expression) {
+    const result = await this.send("Runtime.evaluate", {
+      contextId: this.contextId,
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (result.exceptionDetails)
+      throw new Error(JSON.stringify(result.exceptionDetails));
+    return result.result.value;
+  }
+
   close() {
     this.ws.terminate();
   }
 }
 
-// No synthetic fallback: Input.dispatchMouseEvent must generate the trusted
-// mouseup -> click/default action in Chromium, in the same native release task.
+// No synthetic fallback: CDP must generate trusted Chromium mouse/keyboard
+// events, including the browser's default action and focus handling.
 module.exports = class NativeInput {
   constructor() {
     this.windows = new Map();
     this.held = null;
+    this.editorOptions = null;
   }
 
   async find(window) {
@@ -113,6 +126,7 @@ module.exports = class NativeInput {
             returnByValue: true,
           });
           if (result.result?.value === window) {
+            connection.contextId = contextId;
             this.windows.set(window, connection);
             matched = true;
             return connection;
@@ -147,17 +161,72 @@ module.exports = class NativeInput {
       this.close();
       return;
     }
+    if (opts.action === "editorRestore") {
+      if (this.editorOptions) {
+        await this.editorOptions.evaluate(`(() => {
+          const plugin = window.ObsidianOutlinerPlugin;
+          const values = plugin.nativeInputEditorOptions;
+          if (!values) return;
+          for (const [key, value] of Object.entries(values))
+            plugin.app.vault.setConfig(key, value);
+          plugin.app.workspace.updateOptions();
+          delete plugin.nativeInputEditorOptions;
+        })()`);
+        this.editorOptions = null;
+      }
+      return;
+    }
     const connection = await this.find(opts.window || "main");
-    if (opts.action === "escape" || opts.action === "enter") {
+    if (opts.action === "editorSetup") {
+      // Fixed test fixture, not a general evaluation/configuration API. Use the
+      // test-only bridge rather than exposing Obsidian internals in each suite.
+      if (opts.window && opts.window !== "main")
+        throw new Error("Editor options belong to the main test window");
+      if (this.editorOptions) throw new Error("Editor options already saved");
+      this.editorOptions = connection;
+      await connection.evaluate(`(() => {
+        const plugin = window.ObsidianOutlinerPlugin;
+        const app = plugin.app;
+        plugin.nativeInputEditorOptions = Object.fromEntries(
+          ["vimMode", "useTab", "tabSize"].map(
+            key => [key, app.vault.getConfig(key)]));
+        app.vault.setConfig("vimMode", false);
+        app.vault.setConfig("useTab", false);
+        app.vault.setConfig("tabSize", 4);
+        app.workspace.updateOptions();
+      })()`);
+      return;
+    }
+    if (opts.action === "editorSnapshot") {
+      return connection.evaluate(`(() => {
+        const app = window.ObsidianOutlinerPlugin.app;
+        const editor = app.workspace.activeLeaf.view.editor;
+        return {
+          focused: editor.hasFocus(),
+          livePreview: !!editor.cm.dom.closest(".is-live-preview"),
+          vimMode: app.vault.getConfig("vimMode"),
+          useTab: app.vault.getConfig("useTab"),
+          tabSize: app.vault.getConfig("tabSize"),
+        };
+      })()`);
+    }
+    if (opts.action === "insertText") {
+      await connection.send("Input.insertText", { text: opts.text });
+      return;
+    }
+    if (["escape", "enter", "tab", "shiftTab"].includes(opts.action)) {
       const escape = opts.action === "escape";
-      const key = escape ? "Escape" : "Enter";
-      const keyCode = escape ? 27 : 13;
+      const tab = opts.action === "tab" || opts.action === "shiftTab";
+      const key = escape ? "Escape" : tab ? "Tab" : "Enter";
+      const keyCode = escape ? 27 : tab ? 9 : 13;
+      const modifiers = opts.action === "shiftTab" ? 8 : 0;
       await connection.send("Input.dispatchKeyEvent", {
-        type: escape ? "rawKeyDown" : "keyDown",
+        type: escape || tab ? "rawKeyDown" : "keyDown",
         key,
         code: key,
-        text: escape ? undefined : "\r",
-        unmodifiedText: escape ? undefined : "\r",
+        modifiers,
+        text: escape || tab ? undefined : "\r",
+        unmodifiedText: escape || tab ? undefined : "\r",
         windowsVirtualKeyCode: keyCode,
         nativeVirtualKeyCode: keyCode,
       });
@@ -165,6 +234,7 @@ module.exports = class NativeInput {
         type: "keyUp",
         key,
         code: key,
+        modifiers,
         windowsVirtualKeyCode: keyCode,
         nativeVirtualKeyCode: keyCode,
       });

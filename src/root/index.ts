@@ -18,19 +18,55 @@ export function isRangesIntersects(
 }
 
 export function recalculateNumericBullets(root: Root) {
+  const selections = root.getSelections();
+  const positionsByLine = new Map<number, Position[]>();
+  for (const { anchor, head } of selections) {
+    for (const pos of [anchor, head]) {
+      const positions = positionsByLine.get(pos.line) || [];
+      positions.push(pos);
+      positionsByLine.set(pos.line, positions);
+    }
+  }
+
+  function renumber(list: List, bullet: string, line: number) {
+    const oldBullet = list.getBullet();
+    const diff = bullet.length - oldBullet.length;
+    list.replateBullet(bullet);
+
+    if (diff === 0) {
+      return;
+    }
+
+    const bulletStart = list.getFirstLineIndent().length;
+    const oldBulletEnd = bulletStart + oldBullet.length;
+    const newBulletEnd = bulletStart + bullet.length;
+    for (const pos of positionsByLine.get(line) || []) {
+      if (pos.ch >= oldBulletEnd) {
+        // Keep the marker's right boundary and its following text together.
+        pos.ch += diff;
+      } else if (pos.ch > bulletStart) {
+        // Positions inside a shortened marker must not move into the text.
+        pos.ch = Math.min(pos.ch, newBulletEnd);
+      }
+    }
+  }
+
+  let line = root.getContentStart().line;
   function visit(parent: Root | List) {
     let index = 1;
 
     for (const child of parent.getChildren()) {
       if (/\d+\./.test(child.getBullet())) {
-        child.replateBullet(`${index++}.`);
+        renumber(child, `${index++}.`, line);
       }
 
+      line += child.getLineCount();
       visit(child);
     }
   }
 
   visit(root);
+  root.replaceSelections(selections);
 }
 
 export interface Position {

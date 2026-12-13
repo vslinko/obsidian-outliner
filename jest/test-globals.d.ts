@@ -118,8 +118,35 @@ declare function getNativeListTarget(opts: {
   matches: boolean;
   livePreview: boolean;
 }>;
+
+interface NativeEditorSnapshot {
+  focused: boolean;
+  livePreview: boolean;
+  vimMode: boolean;
+  useTab: boolean;
+  tabSize: number;
+}
+
 declare function nativeInput(opts: {
-  action: "down" | "move" | "up" | "escape" | "enter" | "reset";
+  action: "editorSnapshot";
+}): Promise<NativeEditorSnapshot>;
+declare function nativeInput(opts: {
+  action: "insertText";
+  text: string;
+  window?: "main" | "popout";
+}): Promise<void>;
+declare function nativeInput(opts: {
+  action:
+    | "down"
+    | "move"
+    | "up"
+    | "escape"
+    | "enter"
+    | "tab"
+    | "shiftTab"
+    | "editorSetup"
+    | "editorRestore"
+    | "reset";
   window?: "main" | "popout";
   x?: number;
   y?: number;
