@@ -73,9 +73,14 @@ test.each(
             editor.setCursor({ line: caret, ch: 0 });
             // Let the selection's scroll-into-view settle before scrolling away.
             await waitForLayout();
-            view.scrollDOM.scrollTop = variant === "wrapped-gap"
-              ? view.lineBlockAt(view.state.doc.line(4).from).top - 220
-              : 6000;
+            if (variant === "wrapped-gap") {
+              // CodeMirror's height estimate for an unrendered long line can
+              // change during layout. Use the editor's scrolling contract to
+              // keep the first short child visible instead of a pixel estimate.
+              editor.scrollIntoView({ from: { line: 3, ch: 0 }, to: { line: 3, ch: 0 } }, true);
+            } else {
+              view.scrollDOM.scrollTop = 6000;
+            }
             await waitForLayout();
 
             const scroller = view.scrollDOM.getBoundingClientRect();
@@ -101,6 +106,8 @@ test.each(
               ),
               firstVisibleCh: firstVisible - view.state.doc.lineAt(firstVisible).from,
               viewportFrom: view.viewport.from,
+              viewport: view.viewport,
+              visibleRanges: view.visibleRanges,
             };
           })()`,
         },
@@ -108,6 +115,9 @@ test.each(
 
       if (exceptionDetails) throw new Error(JSON.stringify(exceptionDetails));
       const geometry = result.value;
+      if (geometry.after.length !== 2 || geometry.samples.length !== 3) {
+        console.error("Indentation guide geometry", JSON.stringify(geometry));
+      }
       expect(geometry.viewportFrom).toBeGreaterThan(0);
       expect(geometry.parentsMeasured).toEqual([
         variant === "retained-root",
