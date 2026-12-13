@@ -92,6 +92,29 @@ describe("CreateNewItem operation", () => {
     expect(root.getCursor().ch).toBe(6);
   });
 
+  test.each([
+    "The preimage of $E$ is: $f^{-1}[E] =$",
+    "$-[a] $",
+    "$-[b] a$",
+    "$- a [t] est$",
+    "$- test [ ] test$",
+  ])("should not create a checkbox for brackets inside %j", (content) => {
+    const line = `- ${content}`;
+    const root = makeRoot({
+      editor: makeEditor({
+        text: `${line}\n`,
+        cursor: { line: 0, ch: line.length },
+      }),
+      settings: makeSettings(),
+    });
+
+    const op = new CreateNewItem(root, "  ", getZoomRange);
+    op.perform();
+
+    expect(root.print()).toBe(`${line}\n- `);
+    expect(root.getCursor()).toEqual({ line: 1, ch: 2 });
+  });
+
   describe.each([
     { kind: "bullet", content: "", separator: " ", name: "SPACE" },
     { kind: "checkbox", content: "[ ] ", separator: " ", name: "SPACE" },
