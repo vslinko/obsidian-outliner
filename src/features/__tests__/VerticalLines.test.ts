@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { makeEditor, makeLogger, makeSettings } from "../../__mocks__";
-import { getEditorFromState } from "../../editor";
+import { MyEditorRange, getEditorFromState } from "../../editor";
 import { Parser } from "../../services/Parser";
 import { VerticalLines } from "../VerticalLines";
 
@@ -56,8 +56,8 @@ function makeElement(doc = (globalThis as any).document): any {
 async function prepareLines(
   editorReady = true,
   doc = (globalThis as any).document,
+  text = "- first\n  - nested\n    - leaf\n- second\n  - sibling leaf",
 ) {
-  const text = "- first\n  - nested\n    - leaf\n- second\n  - sibling leaf";
   const lines = text.split("\n");
   const offsets = lines.map((_, i) =>
     lines.slice(0, i).reduce((sum, line) => sum + line.length + 1, 0),
@@ -71,7 +71,7 @@ async function prepareLines(
         const line = offsets.findLastIndex((start) => start <= offset);
         return { line, ch: offset - offsets[line] };
       },
-      getZoomRange: (): null => null,
+      getZoomRange: jest.fn((): MyEditorRange | null => null),
     },
   );
   jest
@@ -194,26 +194,161 @@ describe("vertical lines tolerate unavailable coordinates (#601)", () => {
     expect(getEditorFromState).toHaveBeenCalledTimes(lookupCount);
   });
 
-  test("null at an offscreen ancestor skips its subtree but not a measurable sibling", async () => {
-    const test = await prepareLines();
-    // The parser includes the ancestor above the viewport's first line.
-    test.view.viewport.from = test.offsets[1];
-    test.view.visibleRanges[0].from = test.offsets[1];
-    test.view.coordsAtPos.mockReturnValueOnce(null);
+  test.each([1, 2])(
+    "preserves guide alignment when lines above viewport line %i are unmeasurable",
+    async (firstVisibleLine) => {
+      const test = await prepareLines();
+      const visibleFrom = test.offsets[firstVisibleLine];
+      test.view.viewport.from = visibleFrom;
+      test.view.visibleRanges[0].from = visibleFrom;
+      const measure = test.view.coordsAtPos.getMockImplementation();
+      test.view.coordsAtPos.mockImplementation((offset: number) =>
+        offset < visibleFrom ? null : measure(offset),
+      );
 
+      expect(() => jest.advanceTimersByTime(0)).not.toThrow();
+      expect(test.visibleLines().map((line: any) => line.style.left)).toEqual([
+        "0px",
+        "16px",
+        "0px",
+      ]);
+      expect(test.visibleLines()[0].style.top).toBe("-20px");
+      // No retry timer is needed (only the body interval).
+      expect(jest.getTimerCount()).toBe(1);
+      await test.destroy();
+      expect(jest.getTimerCount()).toBe(0);
+    },
+  );
+
+  test.each(["origin", "edge", "both"])(
+    "null fallback %s preserves other branches and restores on the next update",
+    async (missing) => {
+      const test = await prepareLines();
+      const visibleFrom = test.offsets[2];
+      test.view.viewport.from = visibleFrom;
+      test.view.visibleRanges[0].from = visibleFrom;
+      const measure = test.view.coordsAtPos.getMockImplementation();
+      const originOffset = visibleFrom;
+      const edgeOffset = visibleFrom + 2;
+      test.view.coordsAtPos.mockImplementation((offset: number) => {
+        if (
+          offset < visibleFrom ||
+          (missing !== "edge" && offset === originOffset) ||
+          (missing !== "origin" && offset === edgeOffset)
+        ) {
+          return null;
+        }
+        return measure(offset);
+      });
+
+      expect(() => jest.advanceTimersByTime(0)).not.toThrow();
+      expect(test.view.coordsAtPos).toHaveBeenCalledWith(originOffset, -1);
+      expect(test.view.coordsAtPos).toHaveBeenCalledWith(edgeOffset, -1);
+      expect(test.visibleLines().map((line: any) => line.style.left)).toEqual([
+        "0px",
+        "0px",
+      ]);
+      expect(
+        test
+          .visibleLines()
+          .every((line: any) => !line.style.height.includes("NaN")),
+      ).toBe(true);
+      test.view.coordsAtPos.mockImplementation((offset: number) =>
+        offset < visibleFrom ? null : measure(offset),
+      );
+      for (const reason of ["geometryChanged", "viewportChanged"]) {
+        expect(() => test.redraw({ [reason]: true })).not.toThrow();
+        expect(test.visibleLines().map((line: any) => line.style.left)).toEqual(
+          ["0px", "16px", "0px"],
+        );
+      }
+      await test.destroy();
+    },
+  );
+
+  const longBranch = [
+    "- first",
+    "  - nested",
+    "    - " + "long ".repeat(30),
+    "    - short",
+    "- second",
+    "  - sibling leaf",
+  ].join("\n");
+
+  test.each([false, true])(
+    "finds a later rendered prefix after a partial first line (gapped=%s)",
+    async (gapped) => {
+      const test = await prepareLines(true, undefined, longBranch);
+      const visibleFrom = test.offsets[2] + 50;
+      test.view.viewport.from = test.offsets[2];
+      test.view.visibleRanges = gapped
+        ? [
+            { from: visibleFrom, to: visibleFrom + 20 },
+            { from: test.offsets[3], to: longBranch.length },
+          ]
+        : [{ from: visibleFrom, to: longBranch.length }];
+      const measure = test.view.coordsAtPos.getMockImplementation();
+      test.view.coordsAtPos.mockImplementation((offset: number) =>
+        test.view.visibleRanges.some(
+          ({ from, to }) => offset >= from && offset <= to,
+        )
+          ? measure(offset)
+          : null,
+      );
+
+      expect(() => jest.advanceTimersByTime(0)).not.toThrow();
+      expect(test.visibleLines().map((line: any) => line.style.left)).toEqual([
+        "0px",
+        "16px",
+        "0px",
+      ]);
+      expect(test.view.coordsAtPos).toHaveBeenCalledWith(test.offsets[3], -1);
+      expect(test.view.coordsAtPos).toHaveBeenCalledWith(
+        test.offsets[3] + 2,
+        -1,
+      );
+      await test.destroy();
+    },
+  );
+
+  test("does not borrow a rendered prefix beyond the branch or zoom boundary", async () => {
+    const test = await prepareLines(true, undefined, longBranch);
+    const visibleFrom = test.offsets[2] + 50;
+    test.view.viewport.from = test.offsets[2];
+    test.view.visibleRanges[0].from = visibleFrom;
+    const measure = test.view.coordsAtPos.getMockImplementation();
+    test.view.coordsAtPos.mockImplementation((offset: number) =>
+      offset < test.offsets[4] ? null : measure(offset),
+    );
     expect(() => jest.advanceTimersByTime(0)).not.toThrow();
-    expect(test.view.coordsAtPos.mock.calls.map(([offset]) => offset)).toEqual([
-      0,
-      test.offsets[3],
+    expect(test.visibleLines().map((line: any) => line.style.left)).toEqual([
+      "0px",
+      "0px",
     ]);
+    // The following branch has a matching prefix, but cannot anchor the first.
+    expect(test.view.coordsAtPos).not.toHaveBeenCalledWith(test.offsets[5], -1);
+
+    test.view.coordsAtPos.mockImplementation((offset: number) =>
+      offset < visibleFrom ? null : measure(offset),
+    );
+    test.editor.getZoomRange.mockReturnValue({
+      from: { line: 2, ch: 50 },
+      to: { line: 3, ch: 0 },
+    });
+    test.redraw();
     expect(test.visibleLines().map((line: any) => line.style.left)).toEqual([
       "0px",
     ]);
-    expect(test.visibleLines()[0].style.height).toBe("calc(40px - 2em)");
-    // No retry timer is added for the skipped subtree (only the body interval).
-    expect(jest.getTimerCount()).toBe(1);
+    test.editor.getZoomRange.mockReturnValue({
+      from: { line: 2, ch: 50 },
+      to: { line: 3, ch: "    - short".length },
+    });
+    test.redraw();
+    expect(test.visibleLines().map((line: any) => line.style.left)).toEqual([
+      "0px",
+      "16px",
+    ]);
     await test.destroy();
-    expect(jest.getTimerCount()).toBe(0);
   });
 
   test.each(["viewportChanged", "geometryChanged"])(

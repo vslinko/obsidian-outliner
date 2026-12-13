@@ -130,24 +130,71 @@ class VerticalLinesPluginValue implements PluginValue {
     return null;
   }
 
-  private recursive(list: List, parentCtx: { rootLeft?: number } = {}) {
+  private getRenderedIndent(
+    indent: string,
+    rootIndent: string,
+    renderedFrom: number,
+    renderedTo: number,
+  ): number | null {
+    if (!indent.startsWith(rootIndent)) {
+      return null;
+    }
+
+    for (const range of this.view.visibleRanges) {
+      const from = Math.max(renderedFrom, range.from);
+      const to = Math.min(renderedTo, range.to);
+      if (from > to) {
+        continue;
+      }
+
+      const firstLine = this.editor.offsetToPos(from).line;
+      const lastLine = this.editor.offsetToPos(to).line;
+      for (let line = firstLine; line <= lastLine; line++) {
+        const originOffset = this.editor.posToOffset({
+          line,
+          ch: rootIndent.length,
+        });
+        const edgeOffset = this.editor.posToOffset({ line, ch: indent.length });
+        if (
+          originOffset < from ||
+          edgeOffset > to ||
+          !this.editor.getLine(line).startsWith(indent)
+        ) {
+          continue;
+        }
+
+        // A line gap can hide the first row's prefix. Try subsequent rendered
+        // rows in this branch, measuring both boundaries on the same row.
+        const origin = this.view.coordsAtPos(originOffset, -1);
+        const edge = this.view.coordsAtPos(edgeOffset, -1);
+        if (origin && edge) {
+          return edge.right - origin.left;
+        }
+      }
+    }
+    return null;
+  }
+
+  private recursive(
+    list: List,
+    parentCtx?: { rootIndent: string; rootLeft?: number },
+  ) {
     const children = list.getChildren();
 
     if (children.length === 0) {
       return;
     }
 
+    const indent = list.getFirstLineIndent();
     const fromOffset = this.editor.posToOffset({
       line: list.getFirstLineContentStart().line,
-      ch: list.getFirstLineIndent().length,
+      ch: indent.length,
     });
     const nextSibling = this.getNextSibling(list);
-    const tillOffset = this.editor.posToOffset({
-      line: nextSibling
-        ? nextSibling.getFirstLineContentStart().line - 1
-        : this.lastLine,
-      ch: 0,
-    });
+    const tillLine = nextSibling
+      ? nextSibling.getFirstLineContentStart().line - 1
+      : this.lastLine;
+    const tillOffset = this.editor.posToOffset({ line: tillLine, ch: 0 });
 
     let visibleFrom = this.view.visibleRanges[0].from;
     let visibleTo =
@@ -166,15 +213,33 @@ class VerticalLinesPluginValue implements PluginValue {
     }
 
     const coords = this.view.coordsAtPos(fromOffset, 1);
-    if (!coords) {
-      // Skip this subtree while its starting coordinates are unavailable.
-      // A later editor update can redraw it if the coordinates become available.
+    if (!coords && fromOffset >= visibleFrom) {
       return;
     }
-    if (parentCtx.rootLeft === undefined) {
-      parentCtx.rootLeft = coords.left;
+
+    const context = parentCtx ?? { rootIndent: indent, rootLeft: coords?.left };
+    // A root guide uses the root as its own horizontal origin.
+    const offset =
+      coords && context.rootLeft !== undefined
+        ? coords.right - context.rootLeft
+        : parentCtx
+          ? this.getRenderedIndent(
+              indent,
+              context.rootIndent,
+              coords ? fromOffset : visibleFrom,
+              Math.min(
+                visibleTo,
+                this.editor.posToOffset({
+                  line: tillLine,
+                  ch: this.editor.getLine(tillLine).length,
+                }),
+              ),
+            )
+          : 0;
+    if (offset === null) {
+      return;
     }
-    const left = Math.floor(coords.right - parentCtx.rootLeft);
+    const left = Math.floor(offset);
 
     const top =
       visibleFrom > 0 && fromOffset < visibleFrom
@@ -203,7 +268,7 @@ class VerticalLinesPluginValue implements PluginValue {
 
     for (const child of children) {
       if (!child.isEmpty()) {
-        this.recursive(child, parentCtx);
+        this.recursive(child, context);
       }
     }
   }
