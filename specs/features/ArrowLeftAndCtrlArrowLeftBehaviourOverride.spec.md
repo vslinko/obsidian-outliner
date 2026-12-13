@@ -101,3 +101,78 @@
 - [x] one|
   note
 ```
+
+# cursor should leave the first item of a list after arrowleft when a paragraph is above
+
+- applyState:
+
+```md
+Paragraph
+- |one
+- two
+```
+
+- keydown: `ArrowLeft`
+- assertState:
+
+```md
+Paragraph|
+- one
+- two
+```
+
+# cursor should leave the first item of a list after arrowleft when an empty line is above
+
+- applyState:
+
+```md
+Paragraph
+
+- |one
+- two
+```
+
+- keydown: `ArrowLeft`
+- assertState:
+
+```md
+Paragraph
+|
+- one
+- two
+```
+
+# cursor should leave the first checkbox item of a list after arrowleft
+
+- applyState:
+
+```md
+Paragraph
+- [ ] |one
+```
+
+- keydown: `ArrowLeft`
+- assertState:
+
+```md
+Paragraph|
+- [ ] one
+```
+
+# cursor should leave the first item of a list after ctrl-arrowleft when a paragraph is above
+
+- platform: `linux`
+- applyState:
+
+```md
+Paragraph
+- |one
+```
+
+- keydown: `Ctrl-ArrowLeft`
+- assertState:
+
+```md
+Paragraph|
+- one
+```
