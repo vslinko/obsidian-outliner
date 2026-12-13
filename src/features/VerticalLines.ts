@@ -133,27 +133,46 @@ class VerticalLinesPluginValue implements PluginValue {
   private getRenderedIndent(
     indent: string,
     rootIndent: string,
-    renderedOffset: number,
+    renderedFrom: number,
+    renderedTo: number,
   ): number | null {
-    const { line, ch } = this.editor.offsetToPos(renderedOffset);
-    if (
-      ch > indent.length ||
-      !indent.startsWith(rootIndent) ||
-      !this.editor.getLine(line).startsWith(indent)
-    ) {
+    if (!indent.startsWith(rootIndent)) {
       return null;
     }
 
-    // Measure both positions before the list marker on the same rendered line.
-    const origin = this.view.coordsAtPos(
-      this.editor.posToOffset({ line, ch: rootIndent.length }),
-      -1,
-    );
-    const edge = this.view.coordsAtPos(
-      this.editor.posToOffset({ line, ch: indent.length }),
-      -1,
-    );
-    return origin && edge ? edge.right - origin.left : null;
+    for (const range of this.view.visibleRanges) {
+      const from = Math.max(renderedFrom, range.from);
+      const to = Math.min(renderedTo, range.to);
+      if (from > to) {
+        continue;
+      }
+
+      const firstLine = this.editor.offsetToPos(from).line;
+      const lastLine = this.editor.offsetToPos(to).line;
+      for (let line = firstLine; line <= lastLine; line++) {
+        const originOffset = this.editor.posToOffset({
+          line,
+          ch: rootIndent.length,
+        });
+        const edgeOffset = this.editor.posToOffset({ line, ch: indent.length });
+        if (
+          originOffset < from ||
+          edgeOffset > to ||
+          !this.editor.getLine(line).startsWith(indent)
+        ) {
+          continue;
+        }
+
+        // A line gap can hide the first row's prefix. Try subsequent rendered
+        // rows in this branch, measuring both boundaries on the same row.
+        const origin = this.view.coordsAtPos(originOffset, -1);
+        const edge = this.view.coordsAtPos(edgeOffset, -1);
+        if (origin && edge) {
+          return edge.right - origin.left;
+        }
+      }
+    }
+    return null;
   }
 
   private recursive(
@@ -172,12 +191,10 @@ class VerticalLinesPluginValue implements PluginValue {
       ch: indent.length,
     });
     const nextSibling = this.getNextSibling(list);
-    const tillOffset = this.editor.posToOffset({
-      line: nextSibling
-        ? nextSibling.getFirstLineContentStart().line - 1
-        : this.lastLine,
-      ch: 0,
-    });
+    const tillLine = nextSibling
+      ? nextSibling.getFirstLineContentStart().line - 1
+      : this.lastLine;
+    const tillOffset = this.editor.posToOffset({ line: tillLine, ch: 0 });
 
     let visibleFrom = this.view.visibleRanges[0].from;
     let visibleTo =
@@ -210,6 +227,13 @@ class VerticalLinesPluginValue implements PluginValue {
               indent,
               context.rootIndent,
               coords ? fromOffset : visibleFrom,
+              Math.min(
+                visibleTo,
+                this.editor.posToOffset({
+                  line: tillLine,
+                  ch: this.editor.getLine(tillLine).length,
+                }),
+              ),
             )
           : 0;
     if (offset === null) {
