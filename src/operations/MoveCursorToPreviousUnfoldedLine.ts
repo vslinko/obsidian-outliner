@@ -6,7 +6,10 @@ export class MoveCursorToPreviousUnfoldedLine implements Operation {
   private stopPropagation = false;
   private updated = false;
 
-  constructor(private root: Root) {}
+  constructor(
+    private root: Root,
+    private getLineEnd?: (line: number) => Position,
+  ) {}
 
   shouldStopPropagation() {
     return this.stopPropagation;
@@ -54,6 +57,12 @@ export class MoveCursorToPreviousUnfoldedLine implements Operation {
     const prev = root.getListUnderLine(cursor.line - 1);
 
     if (!prev) {
+      // The first item of a list has no previous item: leave the list.
+      if (this.getLineEnd && cursor.line > 0) {
+        this.stopPropagation = true;
+        this.updated = true;
+        root.replaceCursor(this.getLineEnd(cursor.line - 1));
+      }
       return;
     }
 
