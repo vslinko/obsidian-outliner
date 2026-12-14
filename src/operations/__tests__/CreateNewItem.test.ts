@@ -389,3 +389,39 @@ describe("CreateNewItem operation", () => {
     expect(root.print()).toBe("- par\n- ent item\n  - child 1\n  - child 2");
   });
 });
+
+describe("CreateNewItem in front of a checked checkbox", () => {
+  const getZoomRange = { getZoomRange: (): null => null };
+
+  test.each(["X", "x", "-"])(
+    "keeps [%s] on the existing text and adds an unchecked item above",
+    (state) => {
+      const root = makeRoot({
+        editor: makeEditor({
+          text: `- [${state}] Checked line`,
+          cursor: { line: 0, ch: 6 },
+        }),
+        settings: makeSettings(),
+      });
+
+      new CreateNewItem(root, "  ", getZoomRange).perform();
+
+      expect(root.print()).toBe(`- [ ] \n- [${state}] Checked line`);
+      expect(root.getCursor()).toEqual({ line: 1, ch: 6 });
+    },
+  );
+
+  test("leaves an unchecked item as before", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: "- [ ] Existing line",
+        cursor: { line: 0, ch: 6 },
+      }),
+      settings: makeSettings(),
+    });
+
+    new CreateNewItem(root, "  ", getZoomRange).perform();
+
+    expect(root.print()).toBe("- [ ] \n- [ ] Existing line");
+  });
+});

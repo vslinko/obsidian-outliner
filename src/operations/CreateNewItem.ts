@@ -130,7 +130,22 @@ export class CreateNewItem implements Operation {
         ? list.getChildren()[0].getSpaceAfterBullet()
         : list.getSpaceAfterBullet();
 
-    const prefix = new RegExp(`^${checkboxRe}`).test(oldLines[0]) ? "[ ] " : "";
+    // Enter right after a checkbox, in front of the text: the text keeps its
+    // checkbox and the empty item that appears above it starts unchecked.
+    const keepsCheckboxBelow =
+      new RegExp(`^${checkboxRe}$`).test(oldLines[0]) &&
+      newLines[0].length > 0 &&
+      oldLines[0].slice(0, -1) !== "[ ]";
+    const checkboxLength = oldLines[0].length;
+    if (keepsCheckboxBelow) {
+      newLines[0] = oldLines[0] + newLines[0];
+      oldLines[0] = "[ ] ";
+    }
+
+    const prefix =
+      !keepsCheckboxBelow && new RegExp(`^${checkboxRe}`).test(oldLines[0])
+        ? "[ ] "
+        : "";
 
     const newList = new List(
       list.getRoot(),
@@ -172,7 +187,10 @@ export class CreateNewItem implements Operation {
     const newListStart = newList.getFirstLineContentStart();
     root.replaceCursor({
       line: newListStart.line,
-      ch: newListStart.ch + prefix.length,
+      ch:
+        newListStart.ch +
+        prefix.length +
+        (keepsCheckboxBelow ? checkboxLength : 0),
     });
 
     recalculateNumericBullets(root);
