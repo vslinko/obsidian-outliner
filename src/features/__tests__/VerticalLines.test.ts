@@ -400,6 +400,52 @@ describe("vertical lines tolerate unavailable coordinates (#601)", () => {
     await test.destroy();
   });
 
+  test.each([
+    ["- first\n    continuation", ["0px"]],
+    ["- first\n    continuation\n    \n    another paragraph", ["0px"]],
+    ["- first\n  - nested\n    continuation", ["0px", "16px"]],
+    ["- first\n    continuation\n  - nested", ["0px"]],
+    ["- first\n- second", []],
+  ])(
+    "continuations use the existing guide once: %s (#483)",
+    async (text, lefts) => {
+      const test = await prepareLines(true, undefined, text);
+      jest.advanceTimersByTime(0);
+      expect(test.visibleLines().map((line: any) => line.style.left)).toEqual(
+        lefts,
+      );
+      expect(test.visibleLines().every((line: any) => line.style.height)).toBe(
+        true,
+      );
+      await test.destroy();
+    },
+  );
+
+  test("a nested continuation keeps its guide when its ancestors scroll offscreen (#483)", async () => {
+    const test = await prepareLines(
+      true,
+      undefined,
+      "- first\n  - nested\n    continuation\n- second",
+    );
+    const visibleFrom = test.offsets[2];
+    test.view.viewport.from = visibleFrom;
+    test.view.visibleRanges[0].from = visibleFrom;
+    const measure = test.view.coordsAtPos.getMockImplementation();
+    test.view.coordsAtPos.mockImplementation((offset: number) =>
+      offset < visibleFrom ? null : measure(offset),
+    );
+
+    jest.advanceTimersByTime(0);
+    expect(test.visibleLines().map((line: any) => line.style.left)).toEqual([
+      "0px",
+      "16px",
+    ]);
+    expect(
+      test.visibleLines().every((line: any) => line.style.top === "-20px"),
+    ).toBe(true);
+    await test.destroy();
+  });
+
   test("all null coordinates leave no visible lines and a later update restores them", async () => {
     const test = await prepareLines();
     const measure = test.view.coordsAtPos.getMockImplementation();

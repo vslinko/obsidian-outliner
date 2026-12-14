@@ -127,6 +127,27 @@ interface NativeEditorSnapshot {
   tabSize: number;
 }
 
+interface ListGuideSnapshot {
+  livePreview: boolean;
+  enabled: boolean;
+  lines: {
+    text: string;
+    rect: { x: number; y: number; width: number; height: number };
+    nativeGuides: {
+      content: string;
+      borderWidth: string;
+      borderStyle: string;
+      borderColor: string;
+      width: string;
+      height: string;
+    }[];
+  }[];
+  outlinerGuides: { x: number; y: number; width: number; height: number }[];
+}
+declare function getListGuideSnapshot(opts: {
+  source: boolean;
+}): Promise<ListGuideSnapshot>;
+
 declare function nativeInput(opts: {
   action: "editorSnapshot";
 }): Promise<NativeEditorSnapshot>;

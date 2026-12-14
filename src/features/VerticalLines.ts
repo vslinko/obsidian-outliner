@@ -181,7 +181,8 @@ class VerticalLinesPluginValue implements PluginValue {
   ) {
     const children = list.getChildren();
 
-    if (children.length === 0) {
+    // Continuation lines also need a guide, even without nested bullets.
+    if (children.length === 0 && list.getLineCount() === 1) {
       return;
     }
 
@@ -267,7 +268,7 @@ class VerticalLinesPluginValue implements PluginValue {
     }
 
     for (const child of children) {
-      if (!child.isEmpty()) {
+      if (!child.isEmpty() || child.getLineCount() > 1) {
         this.recursive(child, context);
       }
     }
