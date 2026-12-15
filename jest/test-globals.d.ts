@@ -120,6 +120,7 @@ declare function getNativeListTarget(opts: {
 }>;
 
 interface NativeEditorSnapshot {
+  renderedText: string;
   focused: boolean;
   livePreview: boolean;
   vimMode: boolean;
@@ -163,6 +164,7 @@ declare function nativeInput(opts: {
     | "up"
     | "escape"
     | "enter"
+    | "undo"
     | "tab"
     | "shiftTab"
     | "editorSetup"
