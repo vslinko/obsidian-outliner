@@ -12,7 +12,13 @@
     "types": ["node", "jest"],
     "importHelpers": true,
     "lib": ["dom", "es5", "scripthost", "es2015"],
-    "outDir": "dist",
+    "outDir": "dist"
   },
-  "include": ["jest/**/*.ts", "src/**/*.ts"],
+  "include": [
+    "jest/**/*.ts",
+    "jest/**/*.js",
+    "src/**/*.ts",
+    ".prettierrc.js",
+    "babel.config.js"
+  ]
 }
