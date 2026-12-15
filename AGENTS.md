@@ -27,6 +27,14 @@ npm test                   # Full Jest suite, including real Obsidian integratio
 
 Rollup produces a CJS `dist/main.js`, injects `PLUGIN_VERSION` and `CHANGELOG_MD`, and externalizes Obsidian and CodeMirror. Use `npm run build` for release artifacts; do not distribute the test-enabled bundle.
 
+## Obsidian policy CI
+
+`Build` runs a pinned `obsidianmd/obsidian-workflows` preflight in parallel with the full Obsidian tests on PRs, main pushes, releases, and manual dispatches. It uses scanner lint and strict policy-error enforcement. Warnings remain non-blocking; passing these public checks does not imply acceptance by Obsidian's server-side review.
+
+The Action runs in validation (`pr`) mode even for release events: its `release` mode creates a new draft and must not be used to replace or duplicate an already-created release. CI checks out its exact upstream commit separately and executes the unmodified bundled entrypoint, then checks the actual runner summary within the same shell step. Do not override reserved `GITHUB_STEP_SUMMARY` through YAML env or try to read a previous step's summary file. `scripts/obsidian-workflow.mjs` rejects inconclusive/skipped scanner results and checks production asset presence, version consistency, the release tag, and test-bridge markers. Run its regression tests with `node --test scripts/obsidian-workflow.test.mjs`.
+
+The TypeScript project includes the existing Jest JS helpers and root JS configs so the scanner's type-aware parser can analyze them; do not hide parser failures by treating an inconclusive scan as a pass. Production assets are built once by the preflight, retained as an immutable workflow artifact only on release events, and published only after both policy and full Linux tests pass. Publication does not execute repository code with write credentials.
+
 ## Where to Make Changes
 
 - `src/ObsidianOutlinerPlugin.ts`: production entry point and service/feature wiring.
