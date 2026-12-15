@@ -83,6 +83,16 @@ export class ChangesApplicator {
       return null;
     }
 
+    // Keep unchanged text out of the replacement, including the last line of
+    // a folded subtree. Otherwise undo maps the fold's end to the start of
+    // that replaced line and leaves the restored child visible after it.
+    let prefix = 0;
+    while (prefix < oldTmp.length && oldTmp[prefix] === newTmp[prefix]) {
+      prefix++;
+    }
+    changeFrom.ch += prefix;
+    newTmp = newTmp.slice(prefix);
+
     return {
       replacement: newTmp,
       changeFrom,

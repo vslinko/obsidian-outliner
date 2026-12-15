@@ -207,11 +207,27 @@ module.exports = class NativeInput {
           vimMode: app.vault.getConfig("vimMode"),
           useTab: app.vault.getConfig("useTab"),
           tabSize: app.vault.getConfig("tabSize"),
+          // Observe the rendered DOM, not just document/fold model positions.
+          renderedText: editor.cm.contentDOM.innerText,
         };
       })()`);
     }
     if (opts.action === "insertText") {
       await connection.send("Input.insertText", { text: opts.text });
+      return;
+    }
+    if (opts.action === "undo") {
+      const modifiers = process.platform === "darwin" ? 4 : 2;
+      for (const type of ["rawKeyDown", "keyUp"]) {
+        await connection.send("Input.dispatchKeyEvent", {
+          type,
+          key: "z",
+          code: "KeyZ",
+          modifiers,
+          windowsVirtualKeyCode: 90,
+          nativeVirtualKeyCode: 90,
+        });
+      }
       return;
     }
     if (["escape", "enter", "tab", "shiftTab"].includes(opts.action)) {
