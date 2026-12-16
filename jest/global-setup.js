@@ -1,6 +1,7 @@
 const cp = require("child_process");
 const fs = require("fs");
 const WebSocket = require("ws");
+const { bridgeServerOptions } = require("./bridge-server");
 const debug = require("debug")("jest-obsidian");
 const { ClassicLevel } = require("classic-level");
 
@@ -178,9 +179,7 @@ module.exports = async () => {
   await prepareObsidian();
   await prepareVault();
 
-  global.wss = new WebSocket.Server({
-    port: 8080,
-  });
+  global.wss = new WebSocket.Server(bridgeServerOptions({ port: 8080 }));
 
   debug(`Running "${OBSIDIAN_APP_CMD[0]}"`);
   const obsidian = cp.exec(OBSIDIAN_APP_CMD.join(" "), {
