@@ -158,6 +158,7 @@ describe("VimOBehaviourOverride", () => {
       cursor: { line: 2, ch: 3 },
       expectedText: "- item\n  ```\n  code\n  \n  ```",
       expectedCursor: { line: 3, ch: 2 },
+      evaluates: false,
     },
     {
       name: "O inside a code block opens a plain line above",
@@ -166,6 +167,7 @@ describe("VimOBehaviourOverride", () => {
       cursor: { line: 2, ch: 3 },
       expectedText: "- item\n  ```\n  \n  code\n  ```",
       expectedCursor: { line: 2, ch: 2 },
+      evaluates: false,
     },
     {
       name: "o on an empty item leaves the text unchanged",
@@ -185,7 +187,14 @@ describe("VimOBehaviourOverride", () => {
     },
   ])(
     "$name when the list operation makes no change",
-    async ({ key, text, cursor, expectedText, expectedCursor }) => {
+    async ({
+      key,
+      text,
+      cursor,
+      expectedText,
+      expectedCursor,
+      evaluates = true,
+    }) => {
       const cm = {};
       const actions: Record<
         string,
@@ -247,10 +256,15 @@ describe("VimOBehaviourOverride", () => {
       ) as any;
       actions[actionName](cm, extra.actionArgs);
 
-      expect(operationPerformer.eval).toHaveBeenCalled();
-      expect(operationPerformer.eval.mock.results[0].value.shouldUpdate).toBe(
-        false,
-      );
+      if (evaluates) {
+        expect(operationPerformer.eval).toHaveBeenCalled();
+        expect(operationPerformer.eval.mock.results[0].value.shouldUpdate).toBe(
+          false,
+        );
+      } else {
+        // The parser does not return a list for lines inside a code block
+        expect(operationPerformer.eval).not.toHaveBeenCalled();
+      }
       expect(vim.enterInsertMode).toHaveBeenCalledWith(cm);
       expect(editor.getValue()).toBe(expectedText);
       expect(editor.getCursor()).toEqual(expectedCursor);
