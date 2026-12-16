@@ -19,6 +19,11 @@ const readySource = fs.readFileSync(
   "utf8",
 );
 
+const bridgeServerSource = fs.readFileSync(
+  path.resolve(__dirname, "../../jest/bridge-server.js"),
+  "utf8",
+);
+
 function makeLifecycle(
   platform: string,
   skip: string | undefined,
@@ -66,6 +71,9 @@ function makeLifecycle(
       }
       if (name === "./global-teardown") {
         return load(teardownSource);
+      }
+      if (name === "./bridge-server") {
+        return load<Record<string, unknown>>(bridgeServerSource);
       }
       if (!Object.prototype.hasOwnProperty.call(dependencies, name)) {
         throw new Error(`Unexpected dependency: ${name}`);
