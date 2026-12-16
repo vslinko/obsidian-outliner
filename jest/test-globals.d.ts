@@ -134,6 +134,14 @@ interface ListGuideSnapshot {
   lines: {
     text: string;
     rect: { x: number; y: number; width: number; height: number };
+    bullets: {
+      rect: { x: number; y: number; width: number; height: number };
+      content: string;
+      left: string;
+      width: string;
+      backgroundColor: string;
+      transform: string;
+    }[];
     nativeGuides: {
       content: string;
       borderWidth: string;
@@ -143,7 +151,14 @@ interface ListGuideSnapshot {
       height: string;
     }[];
   }[];
-  outlinerGuides: { x: number; y: number; width: number; height: number }[];
+  outlinerGuides: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    backgroundImage: string;
+    backgroundPositionX: string;
+  }[];
 }
 declare function getListGuideSnapshot(opts: {
   source: boolean;

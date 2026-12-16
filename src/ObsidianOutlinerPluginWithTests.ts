@@ -806,6 +806,19 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
         (line) => ({
           text: line.textContent,
           rect: line.getBoundingClientRect().toJSON(),
+          bullets: Array.from(line.querySelectorAll(".list-bullet")).map(
+            (bullet) => {
+              const style = win.getComputedStyle(bullet, "::after");
+              return {
+                rect: bullet.getBoundingClientRect().toJSON(),
+                content: style.content,
+                left: style.left,
+                width: style.width,
+                backgroundColor: style.backgroundColor,
+                transform: style.transform,
+              };
+            },
+          ),
           nativeGuides: Array.from(line.querySelectorAll(".cm-indent")).map(
             (indent) => {
               const style = win.getComputedStyle(indent, "::before");
@@ -828,7 +841,14 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
           const rect = line.getBoundingClientRect();
           return rect.width > 0 && rect.height > 0;
         })
-        .map((line) => line.getBoundingClientRect().toJSON()),
+        .map((line) => {
+          const style = win.getComputedStyle(line);
+          return {
+            ...line.getBoundingClientRect().toJSON(),
+            backgroundImage: style.backgroundImage,
+            backgroundPositionX: style.backgroundPositionX,
+          };
+        }),
     };
   }
 
