@@ -109,6 +109,23 @@ interface TestHandleSnapshot {
 declare function testHandle(
   opts: TestHandleCommand,
 ): Promise<TestHandleSnapshot>;
+
+interface TestImageEmbedCommand {
+  action: "create" | "target" | "snapshot" | "cleanup";
+}
+
+interface TestImageEmbedSnapshot {
+  point: NativePoint | null;
+  selected: boolean;
+  modImageSelected: boolean;
+  embedSelected: boolean;
+  revealTooltip: boolean;
+}
+
+declare function testImageEmbed(
+  opts: TestImageEmbedCommand,
+): Promise<TestImageEmbedSnapshot>;
+
 declare function getNativeListTarget(opts: {
   line: number;
   kind: "fold" | "bullet";

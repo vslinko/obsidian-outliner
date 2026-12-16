@@ -150,6 +150,21 @@ export class MyEditor {
     runScopeHandlers(this.view, e, "editor");
   }
 
+  isImageEmbedSelected(): boolean {
+    const viewDom = this.view?.dom;
+    if (!viewDom) {
+      return false;
+    }
+
+    if (viewDom.parentElement?.classList.contains("mod-image-selected")) {
+      return true;
+    }
+
+    const contentDom = this.view.contentDOM;
+    const selected = contentDom?.querySelector(".image-embed.is-selected");
+    return Boolean(selected && selected.closest(".cm-content") === contentDom);
+  }
+
   getZoomRange(): MyEditorRange | null {
     if (!window.ObsidianZoomPlugin) {
       return null;

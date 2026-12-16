@@ -43,8 +43,13 @@ export class EnterBehaviourOverride implements Feature {
 
   async unload() {}
 
-  private check = () => {
-    return this.settings.overrideEnterBehaviour && !this.imeDetector.isOpened();
+  private check = (editor: MyEditor | null) => {
+    return (
+      Boolean(editor) &&
+      this.settings.overrideEnterBehaviour &&
+      !this.imeDetector.isOpened() &&
+      !editor.isImageEmbedSelected()
+    );
   };
 
   private run = (editor: MyEditor) => {
