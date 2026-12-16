@@ -3,10 +3,7 @@
   /* padding-top: 0.4em; */
 }
 
-.outliner-plugin-better-lists .cm-formatting-list-ul {
-  margin-right: 0.3em;
-}
-
+/* Keep Obsidian's marker spacing so the native caret meets the content. */
 .outliner-plugin-better-lists .list-bullet::after {
   width: 0.4em;
   height: 0.4em;
@@ -93,13 +90,50 @@
   height: 4px;
 }
 
-body.outliner-plugin-dnd:not(.outliner-plugin-dragging) .cm-formatting-list,
 body.outliner-plugin-dnd:not(.outliner-plugin-dragging)
-  .cm-fold-indicator
-  .collapse-indicator {
-  cursor: grab !important;
+  .markdown-source-view.mod-cm6
+  .cm-formatting-list {
+  cursor: grab;
 }
 
-html body.outliner-plugin-dnd.outliner-plugin-dragging {
-  cursor: grabbing !important;
+/* Override CodeMirror's text cursor and nested controls only during a drag. */
+body.outliner-plugin-dnd.outliner-plugin-dragging,
+body.outliner-plugin-dnd.outliner-plugin-dragging
+  .markdown-source-view.mod-cm6
+  .cm-editor,
+body.outliner-plugin-dnd.outliner-plugin-dragging
+  .markdown-source-view.mod-cm6
+  .cm-editor
+  * {
+  cursor: grabbing;
+}
+
+.outliner-system-info {
+  overflow: scroll;
+  max-height: 300px;
+}
+
+/* Fixtures are rendered only by the integration-test plugin. */
+.outliner-test-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.outliner-test-icon {
+  display: inline-block;
+  width: 8px;
+  height: 12px;
+}
+
+.outliner-test-action {
+  position: fixed;
+  right: 16px;
+  top: 16px;
+  z-index: 9999;
 }

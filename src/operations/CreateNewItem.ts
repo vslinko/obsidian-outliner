@@ -11,6 +11,7 @@ export interface GetZoomRange {
 export class CreateNewItem implements Operation {
   private stopPropagation = false;
   private updated = false;
+  private skippedInsideCodeblock = false;
 
   constructor(
     private root: Root,
@@ -26,6 +27,10 @@ export class CreateNewItem implements Operation {
 
   shouldUpdate() {
     return this.updated;
+  }
+
+  wasSkippedInsideCodeblock() {
+    return this.skippedInsideCodeblock;
   }
 
   perform() {
@@ -86,6 +91,7 @@ export class CreateNewItem implements Operation {
       codeBlockBacticks > 0 && codeBlockBacticks % 2 !== 0;
 
     if (isInsideCodeblock) {
+      this.skippedInsideCodeblock = true;
       return;
     }
 
@@ -124,7 +130,7 @@ export class CreateNewItem implements Operation {
         ? list.getChildren()[0].getSpaceAfterBullet()
         : list.getSpaceAfterBullet();
 
-    const prefix = oldLines[0].match(checkboxRe) ? "[ ] " : "";
+    const prefix = new RegExp(`^${checkboxRe}`).test(oldLines[0]) ? "[ ] " : "";
 
     const newList = new List(
       list.getRoot(),

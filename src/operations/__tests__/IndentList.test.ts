@@ -154,6 +154,58 @@ describe("IndentList operation", () => {
     );
   });
 
+  test("should use defaultIndentChars when indenting a leading-whitespace root item without children", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: " - item 1\n - item 2\n",
+        cursor: { line: 1, ch: 6 },
+      }),
+      settings: makeSettings(),
+    });
+
+    const op = new IndentList(root, "  ");
+    op.perform();
+
+    expect(root.print()).toBe(" - item 1\n   - item 2");
+    expect(root.getCursor()).toEqual({ line: 1, ch: 8 });
+  });
+
+  test("should use relative child indent step when indenting a leading-whitespace root item with children", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: " - item 1\n - item 2\n     - sub-item\n",
+        cursor: { line: 1, ch: 6 },
+      }),
+      settings: makeSettings(),
+    });
+
+    const op = new IndentList(root, "  ");
+    op.perform();
+
+    expect(root.print()).toBe(" - item 1\n     - item 2\n         - sub-item");
+    expect(root.getCursor()).toEqual({ line: 1, ch: 10 });
+  });
+
+  test("should keep the cursor in place when the number gets shorter", () => {
+    const items = Array.from(
+      { length: 10 },
+      (_, i) => `${i + 1}. item ${i + 1}`,
+    );
+    const root = makeRoot({
+      editor: makeEditor({
+        text: items.join("\n"),
+        cursor: { line: 9, ch: "10. item 10".length },
+      }),
+      settings: makeSettings(),
+    });
+
+    const op = new IndentList(root, "    ");
+    op.perform();
+
+    expect(root.print().split("\n")[9]).toBe("    1. item 10");
+    expect(root.getCursor()).toEqual({ line: 9, ch: "    1. item 10".length });
+  });
+
   test("should stop propagation without changes if the list under the cursor cannot be resolved (#608)", () => {
     const root = makeRoot({
       editor: makeEditor({

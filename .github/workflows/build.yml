@@ -10,16 +10,74 @@ on:
   release:
     types:
       - created
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 env:
   OBSIDIAN_VERSION: "1.15.0"
   NODE_VERSION: 26
 
 jobs:
+  obsidian-policy:
+    name: Obsidian policy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: plugin
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          path: plugin
+          persist-credentials: false
+      - name: Checkout pinned Obsidian workflow
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: obsidianmd/obsidian-workflows
+          ref: 8167caed39664214d82c86fdfa32e06d8d55f61d # v1
+          path: obsidian-workflows
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Test CI guards
+        run: node --test scripts/obsidian-workflow.test.mjs
+      # Run the unmodified pinned entrypoint and read its actual runner summary
+      # in the SAME step. YAML cannot override the reserved GITHUB_STEP_SUMMARY.
+      # Validation mode avoids creating a second draft on release events.
+      - name: Obsidian scanner preflight
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TYPE: plugin
+          INPUT_MODE: pr
+          INPUT_SCANNER-LINT: "true"
+          INPUT_STRICT: "true"
+          INPUT_NODE-VERSION: ${{ env.NODE_VERSION }}
+        run: |
+          GITHUB_WORKSPACE="$PWD" node ../obsidian-workflows/dist/index.js
+          node scripts/obsidian-workflow.mjs summary "$GITHUB_STEP_SUMMARY"
+      - name: Verify production release files
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: node scripts/obsidian-workflow.mjs assets
+      - name: Preserve validated production assets
+        if: ${{ github.event_name == 'release' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-release-assets
+          path: |
+            plugin/dist/main.js
+            plugin/manifest.json
+            plugin/styles.css
+          if-no-files-found: error
+          retention-days: 7
+
   test-and-release-on-linux:
     runs-on: ubuntu-26.04
-    permissions:
-      contents: write
     steps:
       - name: Install Obsidian
         run: |
@@ -48,15 +106,33 @@ jobs:
           export DISPLAY=:0
           export $(dbus-launch)
           npm test
-      - name: Build release
-        if: ${{ github.event_name == 'release' }}
-        run: npm run build
+
+  publish-release-assets:
+    if: ${{ github.event_name == 'release' }}
+    needs: [obsidian-policy, test-and-release-on-linux]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download validated production assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin-release-assets
+      - name: Attest release assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            dist/main.js
+            styles.css
+            manifest.json
       - name: Upload release assets
-        if: ${{ github.event_name == 'release' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: gh release upload "$RELEASE_TAG" dist/main.js manifest.json styles.css --repo "$GITHUB_REPOSITORY"
+
   test-on-osx:
     # Temporarily disabled due to hosted macOS runner capacity constraints.
     if: ${{ false }}

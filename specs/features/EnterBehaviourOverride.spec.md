@@ -213,6 +213,40 @@
 |
 ```
 
+# enter should continue a formula with internal brackets as a plain bullet
+
+- setting: `betterEnter=true`
+- applyState:
+
+```md
+- The preimage of $E$ is: $f^{-1}[E] =$|
+```
+
+- keydown: `Enter`
+- assertState:
+
+```md
+- The preimage of $E$ is: $f^{-1}[E] =$
+- |
+```
+
+# enter should continue ordinary text with internal brackets as a plain bullet
+
+- setting: `betterEnter=true`
+- applyState:
+
+```md
+- text [x] text|
+```
+
+- keydown: `Enter`
+- assertState:
+
+```md
+- text [x] text
+- |
+```
+
 # enter should create checkbox if current item contains checkbox
 
 - applyState:

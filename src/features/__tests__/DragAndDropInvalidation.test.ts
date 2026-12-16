@@ -28,7 +28,12 @@ function prepareDrop() {
     document: {
       body: { classList: { remove: (name: string) => classes.delete(name) } },
     },
-    dropZone: { style: { display: "block" } },
+    dropZone: {
+      style: { display: "block" },
+      hide() {
+        this.style.display = "none";
+      },
+    },
   };
   const view = {
     dispatch: jest.fn(() => {

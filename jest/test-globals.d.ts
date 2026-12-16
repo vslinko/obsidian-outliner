@@ -28,7 +28,7 @@ declare function parseState(state: string[]): Promise<State>;
 declare function simulateKeydown(keys: string): Promise<void>;
 declare function insertText(text: string): Promise<void>;
 declare function executeCommandById(keys: string): Promise<void>;
-declare function setSetting(opts: { k: string; v: any }): Promise<void>;
+declare function setSetting(opts: { k: string; v: unknown }): Promise<void>;
 declare function resetSettings(): Promise<void>;
 declare function getCurrentState(): Promise<State>;
 declare function drag(opts: {
@@ -109,8 +109,82 @@ interface TestHandleSnapshot {
 declare function testHandle(
   opts: TestHandleCommand,
 ): Promise<TestHandleSnapshot>;
+declare function getNativeListTarget(opts: {
+  line: number;
+  kind: "fold" | "bullet";
+}): Promise<{
+  point: NativePoint;
+  hit: string;
+  matches: boolean;
+  livePreview: boolean;
+}>;
+
+interface NativeEditorSnapshot {
+  renderedText: string;
+  focused: boolean;
+  livePreview: boolean;
+  vimMode: boolean;
+  useTab: boolean;
+  tabSize: number;
+}
+
+interface ListGuideSnapshot {
+  livePreview: boolean;
+  enabled: boolean;
+  lines: {
+    text: string;
+    rect: { x: number; y: number; width: number; height: number };
+    bullets: {
+      rect: { x: number; y: number; width: number; height: number };
+      content: string;
+      left: string;
+      width: string;
+      backgroundColor: string;
+      transform: string;
+    }[];
+    nativeGuides: {
+      content: string;
+      borderWidth: string;
+      borderStyle: string;
+      borderColor: string;
+      width: string;
+      height: string;
+    }[];
+  }[];
+  outlinerGuides: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    backgroundImage: string;
+    backgroundPositionX: string;
+  }[];
+}
+declare function getListGuideSnapshot(opts: {
+  source: boolean;
+}): Promise<ListGuideSnapshot>;
+
 declare function nativeInput(opts: {
-  action: "down" | "move" | "up" | "escape" | "enter" | "reset";
+  action: "editorSnapshot";
+}): Promise<NativeEditorSnapshot>;
+declare function nativeInput(opts: {
+  action: "insertText";
+  text: string;
+  window?: "main" | "popout";
+}): Promise<void>;
+declare function nativeInput(opts: {
+  action:
+    | "down"
+    | "move"
+    | "up"
+    | "escape"
+    | "enter"
+    | "undo"
+    | "tab"
+    | "shiftTab"
+    | "editorSetup"
+    | "editorRestore"
+    | "reset";
   window?: "main" | "popout";
   x?: number;
   y?: number;
