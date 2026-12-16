@@ -38,6 +38,8 @@ function makeElement(doc = (globalThis as any).document): any {
     offsetTop: 24,
     offsetLeft: 0,
     clientHeight: 200,
+    closest: jest.fn((): null => null),
+    querySelector: jest.fn((): null => null),
     addEventListener: jest.fn(),
     removeEventListener: jest.fn(),
     appendChild(child: any) {
@@ -147,6 +149,42 @@ describe("vertical lines tolerate unavailable coordinates (#601)", () => {
     delete (globalThis as any).window;
     delete (globalThis as any).document;
     jest.clearAllMocks();
+  });
+
+  test("calibrates Live Preview marker spacing, retains it while scrolling, and clears it in Source", async () => {
+    const test = await prepareLines();
+    test.view.dom.closest.mockReturnValue(test.view.dom);
+    jest.advanceTimersByTime(0);
+    expect(test.visibleLines()[0].style.marginLeft).toBe("");
+
+    // Moving off the only active/raw marker can reveal a painted bullet
+    // without changing the document, viewport, or editor geometry.
+    test.view.contentDOM.querySelector.mockReturnValue({
+      getBoundingClientRect: () => ({ left: 388, width: 5.78125 }),
+      closest: () => ({
+        getBoundingClientRect: () => ({ left: 376 }),
+      }),
+    });
+    test.redraw({ selectionSet: true, transactions: [] });
+    expect(test.visibleLines().map((line: any) => line.style.left)).toEqual([
+      "0px",
+      "16px",
+      "0px",
+    ]);
+    expect(
+      test.visibleLines().map((line: any) => line.style.marginLeft),
+    ).toEqual(["12.390625px", "12.390625px", "12.390625px"]);
+
+    test.view.contentDOM.querySelector.mockReturnValue(null);
+    test.redraw({ viewportChanged: true });
+    expect(test.visibleLines()[0].style.marginLeft).toBe("12.390625px");
+
+    test.view.dom.closest.mockReturnValue(null);
+    test.redraw({ geometryChanged: true });
+    expect(
+      test.visibleLines().map((line: any) => line.style.marginLeft),
+    ).toEqual(["", "", ""]);
+    await test.destroy();
   });
 
   test("creates overlays and schedules recalculation in the editor's popout window", async () => {
