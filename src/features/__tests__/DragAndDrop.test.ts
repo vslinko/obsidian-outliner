@@ -132,7 +132,7 @@ function prepareDrag() {
     posAtCoords: jest.fn((): number | null => 0),
     dispatch: jest.fn(),
   };
-  const performer = { eval: jest.fn() };
+  const performer = { applyOperation: jest.fn() };
   const settings = { dragAndDrop: true, removeCallback: jest.fn() };
   const feature = new DragAndDrop(
     {} as any,
@@ -187,7 +187,7 @@ function prepareDrag() {
     expect(feature.state).toBeNull();
     expect(classes.has("outliner-plugin-dragging")).toBe(false);
     expect(context.dropZone.style.display).toBe("none");
-    expect(performer.eval).not.toHaveBeenCalled();
+    expect(performer.applyOperation).not.toHaveBeenCalled();
   }
 
   function expectSuccessfulRetry() {
@@ -202,7 +202,7 @@ function prepareDrag() {
       .getDropVariants()
       .find((variant: any) => variant.placeToMove !== feature.state.list);
     release();
-    expect(performer.eval).toHaveBeenCalledTimes(1);
+    expect(performer.applyOperation).toHaveBeenCalledTimes(1);
     expect(feature.state).toBeNull();
     expect(feature.preStart).toBeNull();
     expect(classes.has("outliner-plugin-dragging")).toBe(false);

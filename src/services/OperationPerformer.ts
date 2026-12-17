@@ -11,7 +11,7 @@ export class OperationPerformer {
     private changesApplicator: ChangesApplicator,
   ) {}
 
-  eval(root: Root, op: Operation, editor: MyEditor) {
+  applyOperation(root: Root, op: Operation, editor: MyEditor) {
     const prevRoot = root.clone();
 
     op.perform();
@@ -39,6 +39,6 @@ export class OperationPerformer {
 
     const op = cb(root);
 
-    return this.eval(root, op, editor);
+    return this.applyOperation(root, op, editor);
   }
 }

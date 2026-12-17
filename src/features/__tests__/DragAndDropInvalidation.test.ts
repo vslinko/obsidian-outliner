@@ -15,7 +15,7 @@ function prepareDrop() {
   const parser = new Parser(makeLogger(), makeSettings());
   const editor = makeEditor({ text: originalText, cursor: { line: 0, ch: 0 } });
   const root = parser.parse(editor);
-  const performer = { eval: jest.fn() };
+  const performer = { applyOperation: jest.fn() };
   const feature = new DragAndDrop(
     {} as any,
     {} as any,
@@ -81,7 +81,7 @@ test.each([
   expect(drag.feature.preStart).toBeNull();
   expect(drag.classes.size).toBe(0);
   expect(drag.context.dropZone.style.display).toBe("none");
-  expect(drag.performer.eval).not.toHaveBeenCalled();
+  expect(drag.performer.applyOperation).not.toHaveBeenCalled();
   expect(Notice).toHaveBeenCalledTimes(1);
   expect(Notice).toHaveBeenCalledWith(changedNotice, 5000);
 });
@@ -89,7 +89,7 @@ test.each([
 test("unchanged root still reaches the move operation", () => {
   const drag = prepareDrop();
   expect(() => drag.feature.stopDragging()).not.toThrow();
-  expect(drag.performer.eval).toHaveBeenCalledTimes(1);
+  expect(drag.performer.applyOperation).toHaveBeenCalledTimes(1);
   expect(Notice).not.toHaveBeenCalled();
 });
 
@@ -99,6 +99,6 @@ test("release without a drop target does not parse or notify", () => {
   const parse = jest.spyOn(drag.parser, "parse");
   drag.feature.stopDragging();
   expect(parse).not.toHaveBeenCalled();
-  expect(drag.performer.eval).not.toHaveBeenCalled();
+  expect(drag.performer.applyOperation).not.toHaveBeenCalled();
   expect(Notice).not.toHaveBeenCalled();
 });
