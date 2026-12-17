@@ -184,6 +184,8 @@ declare function nativeInput(opts: {
     | "undo"
     | "tab"
     | "shiftTab"
+    | "arrowLeft"
+    | "arrowRight"
     | "editorSetup"
     | "editorRestore"
     | "reset";

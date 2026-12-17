@@ -1,4 +1,4 @@
-import { MarkdownView, WorkspaceLeaf } from "obsidian";
+import { MarkdownView, TFile, WorkspaceLeaf } from "obsidian";
 
 import { Compartment, StateEffect, StateField } from "@codemirror/state";
 import {
@@ -64,7 +64,7 @@ interface TestPluginInternals {
   readonly features: readonly { readonly contextsByDocument?: unknown }[];
 }
 
-const TEST_IMAGE_FIXTURE_NAME = "fixture.png";
+const TEST_IMAGE_FIXTURE_NAME = "outliner-test-image-embed.png";
 const TEST_IMAGE_FIXTURE_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAHgAAAB4CAIAAAC2BqGFAAABG0lEQVR4nO3QQREAMAjAMPzrmUBcZA8aBb3OCzG/A65oNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhqNNBppNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhqNNBppNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhqNNBppNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhbKMq3r3fpJEQAAAABJRU5ErkJggg==";
 
@@ -92,6 +92,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   // Keep the last document available for cleanup assertions after window-close.
   private popoutDocument: Document | null = null;
   private handleFixtures = new Map<EditorView, TestHandleFixture>();
+  private imageFixture: TFile | null = null;
   private dropInvalidation: {
     source: MyEditor;
     leaf: WorkspaceLeaf;
@@ -822,25 +823,29 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     doc.documentElement.dataset.outlinerTestWindow = "main";
 
     if (opts.action === "create") {
-      if (!this.app.vault.getFileByPath(TEST_IMAGE_FIXTURE_NAME)) {
-        const binary = window.atob(TEST_IMAGE_FIXTURE_BASE64);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) {
-          bytes[i] = binary.charCodeAt(i);
-        }
-        await this.app.vault.createBinary(
-          TEST_IMAGE_FIXTURE_NAME,
-          bytes.buffer,
+      if (this.app.vault.getAbstractFileByPath(TEST_IMAGE_FIXTURE_NAME)) {
+        throw new Error(
+          `Image embed test fixture already exists: ${TEST_IMAGE_FIXTURE_NAME}`,
         );
       }
+      const binary = window.atob(TEST_IMAGE_FIXTURE_BASE64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      this.imageFixture = await this.app.vault.createBinary(
+        TEST_IMAGE_FIXTURE_NAME,
+        bytes.buffer,
+      );
       return this.readImageEmbedSnapshot(view, null);
     }
 
     if (opts.action === "cleanup") {
-      const existing = this.app.vault.getFileByPath(TEST_IMAGE_FIXTURE_NAME);
-      if (existing) {
-        await this.app.fileManager.trashFile(existing);
+      const fixture = this.imageFixture;
+      if (fixture && this.app.vault.getFileByPath(fixture.path) === fixture) {
+        await this.app.fileManager.trashFile(fixture);
       }
+      this.imageFixture = null;
       return this.readImageEmbedSnapshot(view, null);
     }
 

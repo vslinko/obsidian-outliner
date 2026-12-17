@@ -27,7 +27,7 @@ jest.mock("../../editor", () => {
 interface MockElement {
   classList: { contains: (cls: string) => boolean };
   parentElement: MockElement | null;
-  querySelector: (selector: string) => MockElement | null;
+  querySelectorAll: (selector: string) => MockElement[];
   closest: (selector: string) => MockElement | null;
 }
 
@@ -35,7 +35,7 @@ function makeMockElement(
   classes: string[],
   options: {
     parentElement?: MockElement | null;
-    querySelector?: (selector: string) => MockElement | null;
+    querySelectorAll?: (selector: string) => MockElement[];
     closest?: (selector: string) => MockElement | null;
   } = {},
 ): MockElement {
@@ -43,7 +43,7 @@ function makeMockElement(
   const el: MockElement = {
     classList: { contains: (cls: string) => classSet.has(cls) },
     parentElement: options.parentElement ?? null,
-    querySelector: options.querySelector ?? (() => null),
+    querySelectorAll: options.querySelectorAll ?? (() => []),
     closest: options.closest ?? (() => null),
   };
   return el;
@@ -142,8 +142,8 @@ describe("MyEditor.isImageEmbedSelected", () => {
       ["internal-embed", "image-embed", "is-selected"],
       { closest: (sel) => (sel === ".cm-content" ? contentDom : null) },
     );
-    contentDom.querySelector = (sel) =>
-      sel === ".image-embed.is-selected" ? embed : null;
+    contentDom.querySelectorAll = (sel) =>
+      sel === ".image-embed.is-selected" ? [embed] : [];
     const editor = new MyEditor({
       cm: { dom: viewDom, contentDOM: contentDom },
     } as unknown as Editor);
@@ -159,14 +159,40 @@ describe("MyEditor.isImageEmbedSelected", () => {
     const embed = makeMockElement(["image-embed", "is-selected"], {
       closest: (sel) => (sel === ".cm-content" ? nestedContentDom : null),
     });
-    contentDom.querySelector = (sel) =>
-      sel === ".image-embed.is-selected" ? embed : null;
+    contentDom.querySelectorAll = (sel) =>
+      sel === ".image-embed.is-selected" ? [embed] : [];
     const editor = new MyEditor({
       cm: { dom: viewDom, contentDOM: contentDom },
     } as unknown as Editor);
 
     expect(editor.isImageEmbedSelected()).toBe(false);
   });
+
+  test.each(["nested-first", "owned-first"])(
+    "finds the owned selected image among nested matches (%s)",
+    (order) => {
+      const viewDom = makeMockElement(["cm-editor"]);
+      const contentDom = makeMockElement(["cm-content"]);
+      const nestedContentDom = makeMockElement(["cm-content"]);
+      const owned = makeMockElement(["image-embed", "is-selected"], {
+        closest: (sel) => (sel === ".cm-content" ? contentDom : null),
+      });
+      const nested = makeMockElement(["image-embed", "is-selected"], {
+        closest: (sel) => (sel === ".cm-content" ? nestedContentDom : null),
+      });
+      contentDom.querySelectorAll = (sel) =>
+        sel === ".image-embed.is-selected"
+          ? order === "nested-first"
+            ? [nested, owned]
+            : [owned, nested]
+          : [];
+      const editor = new MyEditor({
+        cm: { dom: viewDom, contentDOM: contentDom },
+      } as unknown as Editor);
+
+      expect(editor.isImageEmbedSelected()).toBe(true);
+    },
+  );
 
   test("returns false when no image embed is selected or view is absent", () => {
     const editorEl = makeMockElement(["markdown-source-view", "mod-cm6"]);

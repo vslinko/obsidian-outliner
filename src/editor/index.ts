@@ -161,8 +161,9 @@ export class MyEditor {
     }
 
     const contentDom = this.view.contentDOM;
-    const selected = contentDom?.querySelector(".image-embed.is-selected");
-    return Boolean(selected && selected.closest(".cm-content") === contentDom);
+    return Array.from(
+      contentDom.querySelectorAll(".image-embed.is-selected"),
+    ).some((selected) => selected.closest(".cm-content") === contentDom);
   }
 
   getZoomRange(): MyEditorRange | null {
