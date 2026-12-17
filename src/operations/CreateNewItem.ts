@@ -105,6 +105,32 @@ export class CreateNewItem implements Operation {
       list.getLastLineContentEnd().line <= zoomRange.from.line,
     );
 
+    // Enter immediately before a task's text inserts a task above it rather
+    // than splitting off the checkbox and losing the original checked state.
+    if (
+      this.after &&
+      (!zoomRange ||
+        list.getFirstLineContentStart().line !== zoomRange.from.line) &&
+      selection.from === selection.to &&
+      oldLines.length === 1 &&
+      new RegExp(`^${checkboxRe}$`).test(oldLines[0]) &&
+      newLines[0].length > 0
+    ) {
+      const newList = new List(
+        list.getRoot(),
+        list.getFirstLineIndent(),
+        list.getBullet(),
+        "[ ] ",
+        list.getSpaceAfterBullet(),
+        "[ ] ",
+        false,
+      );
+      list.getParent().addBefore(list, newList);
+      root.replaceCursor(newList.getFirstLineContentStartAfterCheckbox());
+      recalculateNumericBullets(root);
+      return;
+    }
+
     const hasChildren = !list.isEmpty();
     const childIsFolded = list.isFoldRoot();
     const endPos = list.getLastLineContentEnd();

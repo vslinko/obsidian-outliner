@@ -92,6 +92,110 @@ describe("CreateNewItem operation", () => {
     expect(root.getCursor().ch).toBe(6);
   });
 
+  test.each(["X", "x", " "])(
+    "should insert an unchecked task above [%s] without changing the existing task",
+    (status) => {
+      const root = makeRoot({
+        editor: makeEditor({
+          text: `- parent\n  - [${status}] Existing task\n    note\n    - child\n`,
+          cursor: { line: 1, ch: 8 },
+        }),
+        settings: makeSettings(),
+      });
+
+      const op = new CreateNewItem(root, "  ", getZoomRange);
+      op.perform();
+
+      expect(root.print()).toBe(
+        `- parent\n  - [ ] \n  - [${status}] Existing task\n    note\n    - child`,
+      );
+      expect(root.getCursor()).toEqual({ line: 1, ch: 8 });
+      expect(op.shouldUpdate()).toBe(true);
+      expect(op.shouldStopPropagation()).toBe(true);
+    },
+  );
+
+  test.each([
+    {
+      ch: 10,
+      expected: "- [X] Exis\n- [ ] ting task",
+      cursor: { line: 1, ch: 6 },
+    },
+    {
+      ch: 19,
+      expected: "- [X] Existing task\n- [ ] ",
+      cursor: { line: 1, ch: 6 },
+    },
+  ])(
+    "should keep the usual checked-task split at ch=$ch",
+    ({ ch, expected, cursor }) => {
+      const root = makeRoot({
+        editor: makeEditor({
+          text: "- [X] Existing task",
+          cursor: { line: 0, ch },
+        }),
+        settings: makeSettings(),
+      });
+
+      new CreateNewItem(root, "  ", getZoomRange).perform();
+
+      expect(root.print()).toBe(expected);
+      expect(root.getCursor()).toEqual(cursor);
+    },
+  );
+
+  test("should keep a folded checked task's children with the original task", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: "- [X] Existing task\n  - child",
+        cursor: { line: 0, ch: 6 },
+        getAllFoldedLines: () => [0],
+      }),
+      settings: makeSettings(),
+    });
+
+    new CreateNewItem(root, "  ", getZoomRange).perform();
+
+    expect(root.print()).toBe("- [ ] \n- [X] Existing task\n  - child");
+    expect(root.getChildren()[0].isFoldRoot()).toBe(false);
+    expect(root.getChildren()[1].isFoldRoot()).toBe(true);
+    expect(root.getCursor()).toEqual({ line: 0, ch: 6 });
+  });
+
+  test.each([
+    { notes: "", children: "" },
+    { notes: "", children: "\n  - child" },
+    { notes: "\n  note", children: "" },
+    { notes: "\n  note", children: "\n  - child" },
+  ])(
+    "should preserve zoom-root behavior before checkbox text (%j)",
+    ({ notes, children }) => {
+      const root = makeRoot({
+        editor: makeEditor({
+          text: `- [X] Existing task${notes}${children}`,
+          cursor: { line: 0, ch: 6 },
+        }),
+        settings: makeSettings(),
+      });
+      const zoom = {
+        getZoomRange: () => ({
+          from: { line: 0, ch: 0 },
+          to: root.getContentEnd(),
+        }),
+      };
+
+      new CreateNewItem(root, "  ", zoom).perform();
+
+      // Preserve the existing zoom flow, including its multiline-root split,
+      // rather than inserting a sibling before the focused root.
+      const indent = notes ? "" : "  ";
+      expect(root.print()).toBe(
+        `- [X] \n${indent}- [ ] Existing task${notes}${children}`,
+      );
+      expect(root.getCursor()).toEqual({ line: 1, ch: indent.length + 6 });
+    },
+  );
+
   test.each([
     "The preimage of $E$ is: $f^{-1}[E] =$",
     "$-[a] $",
