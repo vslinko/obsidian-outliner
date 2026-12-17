@@ -32,7 +32,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["jest/wait-for-ready.js"],
+    files: ["jest/wait-for-ready.js", "jest/bridge-server.js"],
     languageOptions: {
       sourceType: "commonjs",
       // This helper runs in the Node-only Jest setup, not inside Obsidian.

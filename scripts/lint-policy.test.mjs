@@ -35,6 +35,7 @@ const files = [
   "src/root/index.ts",
   "jest/test-globals.d.ts",
   "jest/wait-for-ready.js",
+  "jest/bridge-server.js",
 ];
 
 // Treat ignored-directive warnings as failures too: restoring a suppression
