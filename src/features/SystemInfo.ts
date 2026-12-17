@@ -64,20 +64,17 @@ class SystemInfoModal extends Modal {
 
     const text = JSON.stringify(data, null, 2);
 
-    const pre = this.contentEl.createEl("pre");
-    pre.setText(text);
-    pre.addClass("outliner-system-info");
-
-    const button = this.contentEl.createEl("button");
-    button.setText("Copy and Close");
-    button.onClickEvent(() => {
-      navigator.clipboard
-        .writeText("```json\n" + text + "\n```")
-        .then(() => this.close())
-        .catch((error: unknown) => {
-          console.error("Failed to copy system information", error);
-        });
+    const label = this.contentEl.createEl("label", {
+      text: "Press Cmd+C (macOS) or Ctrl+C to copy.",
     });
+    const textarea = label.createEl("textarea", {
+      cls: "outliner-system-info",
+    });
+    textarea.value = "```json\n" + text + "\n```";
+    textarea.readOnly = true;
+    textarea.spellcheck = false;
+    textarea.focus();
+    textarea.select();
   }
 }
 

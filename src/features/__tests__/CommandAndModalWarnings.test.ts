@@ -11,20 +11,22 @@ import { SystemInfo } from "../SystemInfo";
 const mockOpen = jest.fn<void, [Modal]>();
 const mockClose = jest.fn();
 const mockRender = jest.fn<Promise<void>, unknown[]>().mockResolvedValue();
-const mockClick = jest.fn<void, [() => void]>();
+const mockTextarea = {
+  value: "",
+  readOnly: false,
+  spellcheck: true,
+  focus: jest.fn(),
+  select: jest.fn(),
+};
+const mockLabel = { createEl: jest.fn(() => mockTextarea) };
+const mockCreateEl = jest.fn(() => mockLabel);
 
 jest.mock(
   "obsidian",
   () => ({
     Modal: class {
       titleEl = { setText: jest.fn() };
-      contentEl = {
-        createEl: () => ({
-          setText: jest.fn(),
-          addClass: jest.fn(),
-          onClickEvent: mockClick,
-        }),
-      };
+      contentEl = { createEl: mockCreateEl };
       app: object;
       constructor(app: object) {
         this.app = app;
@@ -88,7 +90,6 @@ describe("command registration and modal async boundaries", () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-    Reflect.deleteProperty(globalThis, "navigator");
     Reflect.deleteProperty(globalThis, "CHANGELOG_MD");
     Reflect.deleteProperty(globalThis, "PLUGIN_VERSION");
   });
@@ -128,50 +129,29 @@ describe("command registration and modal async boundaries", () => {
     }
   });
 
-  test("copies system information before closing, without a Promise-returning click callback", async () => {
-    let completeCopy: (() => void) | undefined;
-    const writeText = jest.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          completeCopy = resolve;
-        }),
-    );
-    Object.defineProperty(globalThis, "navigator", {
-      configurable: true,
-      value: { clipboard: { writeText } },
-    });
+  test("shows read-only system information focused and selected for manual copying", async () => {
     const { plugin, settings, addCommand } = setup();
     await new SystemInfo(plugin, settings).load();
     addCommand.mock.calls[0][0].callback?.();
-    expect(mockClick.mock.calls[0][0]()).toBeUndefined();
-    expect(writeText).toHaveBeenCalledWith(
-      expect.stringContaining('"obsidian-outliner"'),
-    );
-    expect(writeText).toHaveBeenCalledWith(
-      expect.stringMatching(/^```json\n[\s\S]*\n```$/),
-    );
-    expect(mockClose).not.toHaveBeenCalled();
-    if (!completeCopy) throw new Error("Clipboard write did not start");
-    completeCopy();
-    await flushPromises();
-    expect(mockClose).toHaveBeenCalledTimes(1);
-  });
 
-  test("handles a rejected clipboard write and keeps the modal open", async () => {
-    const error = new Error("Clipboard denied");
-    const logError = jest.spyOn(console, "error").mockImplementation(() => {});
-    Object.defineProperty(globalThis, "navigator", {
-      configurable: true,
-      value: { clipboard: { writeText: jest.fn().mockRejectedValue(error) } },
+    expect(mockCreateEl).toHaveBeenCalledTimes(1);
+    expect(mockCreateEl).toHaveBeenCalledWith("label", {
+      text: "Press Cmd+C (macOS) or Ctrl+C to copy.",
     });
-    const { plugin, settings, addCommand } = setup();
-    await new SystemInfo(plugin, settings).load();
-    addCommand.mock.calls[0][0].callback?.();
-    mockClick.mock.calls[0][0]();
-    await flushPromises();
-    expect(logError).toHaveBeenCalledWith(
-      "Failed to copy system information",
-      error,
+    expect(mockLabel.createEl).toHaveBeenCalledWith("textarea", {
+      cls: "outliner-system-info",
+    });
+    expect(mockTextarea.value).toMatch(/^```json\n[\s\S]*\n```$/);
+    expect(JSON.parse(mockTextarea.value.slice(8, -4))).toMatchObject({
+      app: { plugins: { enabledPlugins: ["obsidian-outliner"] } },
+      plugin: { settings: { values: { debug: false } } },
+    });
+    expect(mockTextarea.readOnly).toBe(true);
+    expect(mockTextarea.spellcheck).toBe(false);
+    expect(mockTextarea.focus).toHaveBeenCalledTimes(1);
+    expect(mockTextarea.select).toHaveBeenCalledTimes(1);
+    expect(mockTextarea.focus.mock.invocationCallOrder[0]).toBeLessThan(
+      mockTextarea.select.mock.invocationCallOrder[0],
     );
     expect(mockClose).not.toHaveBeenCalled();
   });
