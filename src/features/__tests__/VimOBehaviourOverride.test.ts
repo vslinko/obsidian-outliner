@@ -123,7 +123,7 @@ describe("VimOBehaviourOverride", () => {
       };
       const obsidianSettings = { getDefaultIndentChars: jest.fn() };
       const parser = { parse: jest.fn((): null => null) };
-      const operationPerformer = { eval: jest.fn() };
+      const operationPerformer = { applyOperation: jest.fn() };
 
       const feature = new VimOBehaviourOverride(
         plugin as any,
@@ -223,7 +223,7 @@ describe("VimOBehaviourOverride", () => {
         ),
       };
       const operationPerformer = {
-        eval: jest.fn((root: any, op: Operation) => {
+        applyOperation: jest.fn((root: any, op: Operation) => {
           op.perform();
           return {
             shouldUpdate: op.shouldUpdate(),
@@ -247,10 +247,10 @@ describe("VimOBehaviourOverride", () => {
       ) as any;
       actions[actionName](cm, extra.actionArgs);
 
-      expect(operationPerformer.eval).toHaveBeenCalled();
-      expect(operationPerformer.eval.mock.results[0].value.shouldUpdate).toBe(
-        false,
-      );
+      expect(operationPerformer.applyOperation).toHaveBeenCalled();
+      expect(
+        operationPerformer.applyOperation.mock.results[0].value.shouldUpdate,
+      ).toBe(false);
       expect(vim.enterInsertMode).toHaveBeenCalledWith(cm);
       expect(editor.getValue()).toBe(expectedText);
       expect(editor.getCursor()).toEqual(expectedCursor);

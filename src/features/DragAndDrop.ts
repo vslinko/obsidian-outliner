@@ -380,7 +380,7 @@ export class DragAndDrop implements Feature {
       return;
     }
 
-    this.operationPerformer.eval(
+    this.operationPerformer.applyOperation(
       root,
       new MoveListToDifferentPosition(
         root,

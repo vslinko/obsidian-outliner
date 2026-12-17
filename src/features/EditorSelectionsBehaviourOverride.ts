@@ -66,7 +66,7 @@ export class EditorSelectionsBehaviourOverride implements Feature {
     }
 
     if (this.settings.expandSelection) {
-      const { shouldStopPropagation } = this.operationPerformer.eval(
+      const { shouldStopPropagation } = this.operationPerformer.applyOperation(
         root,
         new ExpandSelectionToFullItems(root),
         editor,
@@ -82,7 +82,7 @@ export class EditorSelectionsBehaviourOverride implements Feature {
     }
 
     {
-      const { shouldStopPropagation } = this.operationPerformer.eval(
+      const { shouldStopPropagation } = this.operationPerformer.applyOperation(
         root,
         new KeepCursorOutsideFoldedLines(root),
         editor,
@@ -93,7 +93,7 @@ export class EditorSelectionsBehaviourOverride implements Feature {
       }
     }
 
-    this.operationPerformer.eval(
+    this.operationPerformer.applyOperation(
       root,
       new KeepCursorWithinListContent(root),
       editor,

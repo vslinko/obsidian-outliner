@@ -55,7 +55,7 @@ async function prepare(
     plugin as unknown as Plugin,
     settings,
     parser,
-    { eval: evaluate } as unknown as OperationPerformer,
+    { applyOperation: evaluate } as unknown as OperationPerformer,
   );
   await feature.load();
   expect(plugin.registerEditorExtension).toHaveBeenCalledTimes(1);

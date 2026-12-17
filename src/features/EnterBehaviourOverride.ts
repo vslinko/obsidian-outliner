@@ -58,7 +58,7 @@ export class EnterBehaviourOverride implements Feature {
     }
 
     if (this.settings.enterOutdentsEmptyListItem) {
-      const res = this.operationPerformer.eval(
+      const res = this.operationPerformer.applyOperation(
         root,
         new OutdentListIfItsEmpty(root),
         editor,
@@ -76,7 +76,7 @@ export class EnterBehaviourOverride implements Feature {
         getZoomRange: () => zoomRange,
       };
 
-      const res = this.operationPerformer.eval(
+      const res = this.operationPerformer.applyOperation(
         root,
         new CreateNewItem(
           root,

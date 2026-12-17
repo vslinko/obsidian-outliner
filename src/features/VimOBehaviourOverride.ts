@@ -137,7 +137,7 @@ export class VimOBehaviourOverride implements Feature {
           operatorArgs.after,
           true, // For Vim mode, always use the default behavior (outdent enabled)
         );
-        const res = operationPerformer.eval(root, op, editor);
+        const res = operationPerformer.applyOperation(root, op, editor);
 
         if (op.wasSkippedInsideCodeblock()) {
           // Code blocks inside list items get no new bullet; open a plain
