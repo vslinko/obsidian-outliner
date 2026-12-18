@@ -1,4 +1,4 @@
-import { MarkdownView, WorkspaceLeaf } from "obsidian";
+import { MarkdownView, TFile, WorkspaceLeaf } from "obsidian";
 
 import { Compartment, StateEffect, StateField } from "@codemirror/state";
 import {
@@ -64,6 +64,10 @@ interface TestPluginInternals {
   readonly features: readonly { readonly contextsByDocument?: unknown }[];
 }
 
+const TEST_IMAGE_FIXTURE_NAME = "outliner-test-image-embed.png";
+const TEST_IMAGE_FIXTURE_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAHgAAAB4CAIAAAC2BqGFAAABG0lEQVR4nO3QQREAMAjAMPzrmUBcZA8aBb3OCzG/A65oNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhqNNBppNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhqNNBppNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhqNNBppNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhbKMq3r3fpJEQAAAABJRU5ErkJggg==";
+
 const keysMap: { [key: string]: number } = {
   Backspace: 8,
   Tab: 9,
@@ -88,6 +92,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   // Keep the last document available for cleanup assertions after window-close.
   private popoutDocument: Document | null = null;
   private handleFixtures = new Map<EditorView, TestHandleFixture>();
+  private imageFixture: TFile | null = null;
   private dropInvalidation: {
     source: MyEditor;
     leaf: WorkspaceLeaf;
@@ -267,6 +272,7 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       getNativeListTarget: Parameters<
         ObsidianOutlinerPluginWithTests["getNativeListTarget"]
       >[0];
+      testImageEmbed: TestImageEmbedCommand;
       getListGuideSnapshot: Parameters<
         ObsidianOutlinerPluginWithTests["getListGuideSnapshot"]
       >[0];
@@ -346,6 +352,9 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
             break;
           case "getNativeListTarget":
             result = await this.getNativeListTarget(data);
+            break;
+          case "testImageEmbed":
+            result = await this.testImageEmbed(data);
             break;
           case "getListGuideSnapshot":
             result = await this.getListGuideSnapshot(data);
@@ -777,6 +786,94 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       matches: !!hit && (hit === target || target.contains(hit)),
       livePreview: !!view.dom.closest(".is-live-preview"),
     };
+  }
+
+  private readImageEmbedSnapshot(
+    view: EditorView,
+    img: HTMLImageElement | null,
+  ): TestImageEmbedSnapshot {
+    const rect = img?.getBoundingClientRect();
+    const point =
+      rect && rect.width > 0 && rect.height > 0
+        ? {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+          }
+        : null;
+    return {
+      point,
+      selected: this.editor.isImageEmbedSelected(),
+      modImageSelected: Boolean(
+        view.dom.parentElement?.classList.contains("mod-image-selected"),
+      ),
+      embedSelected: Boolean(
+        view.contentDOM.querySelector(".image-embed.is-selected"),
+      ),
+      revealTooltip: Boolean(
+        view.dom.querySelector(".cm-image-reveal-tooltip"),
+      ),
+    };
+  }
+
+  private async testImageEmbed(
+    opts: TestImageEmbedCommand,
+  ): Promise<TestImageEmbedSnapshot> {
+    const view = (this.editor as unknown as TestEditorInternals).view;
+    const doc = view.dom.ownerDocument;
+    doc.documentElement.dataset.outlinerTestWindow = "main";
+
+    if (opts.action === "create") {
+      if (this.app.vault.getAbstractFileByPath(TEST_IMAGE_FIXTURE_NAME)) {
+        throw new Error(
+          `Image embed test fixture already exists: ${TEST_IMAGE_FIXTURE_NAME}`,
+        );
+      }
+      const binary = window.atob(TEST_IMAGE_FIXTURE_BASE64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      this.imageFixture = await this.app.vault.createBinary(
+        TEST_IMAGE_FIXTURE_NAME,
+        bytes.buffer,
+      );
+      return this.readImageEmbedSnapshot(view, null);
+    }
+
+    if (opts.action === "cleanup") {
+      const fixture = this.imageFixture;
+      if (fixture && this.app.vault.getFileByPath(fixture.path) === fixture) {
+        await this.app.fileManager.trashFile(fixture);
+      }
+      this.imageFixture = null;
+      return this.readImageEmbedSnapshot(view, null);
+    }
+
+    if (opts.action === "target") {
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const img =
+          view.contentDOM.querySelector<HTMLImageElement>(".image-embed img");
+        if (img && img.complete) {
+          const rect = img.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            const x = rect.left + rect.width / 2;
+            const y = rect.top + rect.height / 2;
+            const hit = doc.elementFromPoint(x, y);
+            if (hit === img || img.contains(hit)) {
+              return this.readImageEmbedSnapshot(view, img);
+            }
+          }
+        }
+        await this.wait(50);
+      }
+      throw new Error("Rendered image embed did not appear");
+    }
+
+    await this.wait(50);
+    const img =
+      view.contentDOM.querySelector<HTMLImageElement>(".image-embed img");
+    return this.readImageEmbedSnapshot(view, img);
   }
 
   private async getListGuideSnapshot(opts: { source: boolean }) {
