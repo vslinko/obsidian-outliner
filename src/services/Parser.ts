@@ -3,6 +3,7 @@ import { Settings } from "./Settings";
 
 import { List, Root } from "../root";
 import { checkboxRe } from "../utils/checkboxRe";
+import { indentWidth } from "../utils/indentation";
 
 const bulletSignRe = `(?:[-*+]|\\d+\\.)`;
 const optionalCheckboxRe = `(?:${checkboxRe})?`;
@@ -14,6 +15,11 @@ const stringWithSpacesRe = new RegExp(`^[ \t]+`);
 const parseListItemRe = new RegExp(
   `^([ \t]*)(${bulletSignRe})( |\t)(${optionalCheckboxRe})(.*)$`,
 );
+
+export interface ParseOptions {
+  listItemIndentation: "columns";
+  tabSize: number;
+}
 
 export interface ReaderPosition {
   line: number;
@@ -67,8 +73,20 @@ export class Parser {
     return lists;
   }
 
-  parse(editor: Reader, cursor = editor.getCursor()): Root | null {
-    return this.parseWithLimits(editor, cursor.line, 0, editor.lastLine());
+  parse(
+    editor: Reader,
+    cursor = editor.getCursor(),
+    // Opt in only for operations that can preserve/rebase mixed prefixes.
+    // Other consumers still rely on literal prefixes for indentation edits.
+    options?: ParseOptions,
+  ): Root | null {
+    return this.parseWithLimits(
+      editor,
+      cursor.line,
+      0,
+      editor.lastLine(),
+      options,
+    );
   }
 
   private parseWithLimits(
@@ -76,6 +94,7 @@ export class Parser {
     parsingStartLine: number,
     limitFrom: number,
     limitTo: number,
+    options?: ParseOptions,
   ): Root | null {
     const d = this.logger.bind("parseList");
     const error = (msg: string): null => {
@@ -215,7 +234,7 @@ export class Parser {
         const indentSlice = indent.slice(0, compareLength);
         const currentIndentSlice = currentIndent.slice(0, compareLength);
 
-        if (indentSlice !== currentIndentSlice) {
+        if (!options && indentSlice !== currentIndentSlice) {
           const expected = currentIndentSlice
             .replace(/ /g, "S")
             .replace(/\t/g, "T");
@@ -226,18 +245,19 @@ export class Parser {
           );
         }
 
-        if (indent.length > currentIndent.length) {
+        const width = (value: string) =>
+          options ? indentWidth(value, options.tabSize) : value.length;
+        if (width(indent) > width(currentIndent)) {
           currentParent = currentList;
-          currentIndent = indent;
-        } else if (indent.length < currentIndent.length) {
+        } else if (width(indent) < width(currentIndent)) {
           while (
-            currentParent.getFirstLineIndent().length >= indent.length &&
+            width(currentParent.getFirstLineIndent()) >= width(indent) &&
             currentParent.getParent()
           ) {
             currentParent = currentParent.getParent();
           }
-          currentIndent = indent;
         }
+        currentIndent = indent;
 
         const foldRoot = foldedLines.includes(l);
 

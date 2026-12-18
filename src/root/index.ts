@@ -1,3 +1,5 @@
+import { indentWidth, rebaseIndent } from "../utils/indentation";
+
 export function cmpPos(a: Position, b: Position) {
   return a.line - b.line || a.ch - b.ch;
 }
@@ -291,6 +293,25 @@ export class List {
     for (const child of this.children) {
       child.indentContent(indentPos, indentChars);
     }
+  }
+
+  // Rebase by columns, not by slicing the same number of characters from
+  // every descendant. Mixed prefixes can spell the same indent differently.
+  reindent(newIndent: string, tabSize: number) {
+    const oldWidth = indentWidth(this.indent, tabSize);
+    const visit = (list: List) => {
+      list.indent = rebaseIndent(list.indent, oldWidth, newIndent, tabSize);
+      if (list.notesIndent !== null) {
+        list.notesIndent = rebaseIndent(
+          list.notesIndent,
+          oldWidth,
+          newIndent,
+          tabSize,
+        );
+      }
+      for (const child of list.children) visit(child);
+    };
+    visit(this);
   }
 
   getFirstLineIndent() {

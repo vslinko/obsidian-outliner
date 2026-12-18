@@ -65,18 +65,24 @@ export class ListsMovementCommands implements Feature {
   async unload() {}
 
   private moveListDown = (editor: MyEditor) => {
+    const { tabSize } = this.obsidianSettings.getTabsSettings();
     const { shouldStopPropagation } = this.operationPerformer.perform(
-      (root) => new MoveListDown(root),
+      (root) => new MoveListDown(root, tabSize),
       editor,
+      editor.getCursor(),
+      { listItemIndentation: "columns", tabSize },
     );
 
     return shouldStopPropagation;
   };
 
   private moveListUp = (editor: MyEditor) => {
+    const { tabSize } = this.obsidianSettings.getTabsSettings();
     const { shouldStopPropagation } = this.operationPerformer.perform(
-      (root) => new MoveListUp(root),
+      (root) => new MoveListUp(root, tabSize),
       editor,
+      editor.getCursor(),
+      { listItemIndentation: "columns", tabSize },
     );
 
     return shouldStopPropagation;
