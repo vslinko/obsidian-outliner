@@ -30,7 +30,11 @@ interface TestCodeMirrorEditorInternals {
 type TestWindow = Window &
   Pick<
     typeof window,
-    "Event" | "KeyboardEvent" | "MouseEvent" | "MutationObserver"
+    | "Event"
+    | "KeyboardEvent"
+    | "MouseEvent"
+    | "MutationObserver"
+    | "createFragment"
   >;
 
 type TestPluginWindow = Window & {
@@ -1209,8 +1213,9 @@ class TestHandleFixture {
         toDOM(view: EditorView) {
           trace.push(`widget:toDOM:cached=${!!this.dom}`);
           if (this.dom) return this.dom;
-          const button = view.dom.ownerDocument
-            .createDocumentFragment()
+          const win = view.dom.ownerDocument.win as TestWindow;
+          const button = win
+            .createFragment()
             .createSpan({ cls: "outliner-test-handle" });
           this.dom = button;
           button.dataset.outlinerTestHandle = "true";
