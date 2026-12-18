@@ -129,14 +129,19 @@ describe("Enter on image embeds (#605), real Obsidian", () => {
     ]);
   });
 
-  test("Enter before an unselected image embed splits the list item normally", async () => {
+  test("Enter at item start keeps typing above an unselected image embed", async () => {
     await renderImageEmbed(`- |![[${imageName}]]`);
 
     await nativeInput({ action: "enter" });
 
     await expect(await getCurrentState()).toEqualEditorState([
-      "- ",
-      `- |![[${imageName}]]`,
+      "- |",
+      `- ![[${imageName}]]`,
+    ]);
+    await nativeInput({ action: "insertText", text: "New item" });
+    await expect(await getCurrentState()).toEqualEditorState([
+      "- New item|",
+      `- ![[${imageName}]]`,
     ]);
   });
 

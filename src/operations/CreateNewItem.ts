@@ -65,7 +65,7 @@ export class CreateNewItem implements Operation {
       return;
     }
 
-    const { oldLines, newLines } = lines.reduce(
+    let { oldLines, newLines } = lines.reduce(
       (acc, line) => {
         if (cursor.line > line.from.line) {
           acc.oldLines.push(line.text);
@@ -130,6 +130,29 @@ export class CreateNewItem implements Operation {
         ? list.getChildren()[0].getSpaceAfterBullet()
         : list.getSpaceAfterBullet();
 
+    const checkbox =
+      new RegExp(`^${checkboxRe}`).exec(lines[0].text)?.[0] ?? "";
+    const atContentStart = oldLines[0] === checkbox;
+    const afterCheckboxWhitespace =
+      checkbox.length > 0 &&
+      oldLines[0].startsWith(checkbox) &&
+      /^[ \t]*$/.test(oldLines[0].slice(checkbox.length));
+    const insertBefore =
+      this.after &&
+      (!zoomRange || lines[0].from.line !== zoomRange.from.line) &&
+      !onChildLevel &&
+      selection.from === selection.to &&
+      cursor.line === lines[0].from.line &&
+      (atContentStart || afterCheckboxWhitespace) &&
+      newLines.some((line) => line.length > 0);
+
+    // Before any task text, insert above the untouched item, preserving its
+    // checkbox, spacing, notes, children and folding state instead of splitting.
+    if (insertBefore) {
+      oldLines = lines.map((line) => line.text);
+      newLines = [""];
+    }
+
     const prefix = new RegExp(`^${checkboxRe}`).test(oldLines[0]) ? "[ ] " : "";
 
     const newList = new List(
@@ -152,7 +175,7 @@ export class CreateNewItem implements Operation {
     if (onChildLevel) {
       list.addBeforeAll(newList);
     } else {
-      if (this.after && (!childIsFolded || !endOfLine)) {
+      if (this.after && !insertBefore && (!childIsFolded || !endOfLine)) {
         const children = list.getChildren();
         for (const child of children) {
           list.removeChild(child);
@@ -160,7 +183,7 @@ export class CreateNewItem implements Operation {
         }
       }
 
-      if (this.after) {
+      if (this.after && !insertBefore) {
         list.getParent().addAfter(list, newList);
       } else {
         list.getParent().addBefore(list, newList);
@@ -169,10 +192,19 @@ export class CreateNewItem implements Operation {
 
     list.replaceLines(oldLines);
 
-    const newListStart = newList.getFirstLineContentStart();
+    // Extra spaces/tabs count as content characters: only offset zero keeps
+    // typing above; an offset cursor stays at its original position below.
+    const keepCursorOnOriginal = insertBefore && !atContentStart;
+    const cursorStart = (
+      keepCursorOnOriginal ? list : newList
+    ).getFirstLineContentStart();
     root.replaceCursor({
-      line: newListStart.line,
-      ch: newListStart.ch + prefix.length,
+      line: cursorStart.line,
+      ch:
+        cursorStart.ch +
+        (keepCursorOnOriginal
+          ? selection.from - lines[0].from.ch
+          : prefix.length),
     });
 
     recalculateNumericBullets(root);

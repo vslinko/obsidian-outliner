@@ -389,3 +389,275 @@ describe("CreateNewItem operation", () => {
     expect(root.print()).toBe("- par\n- ent item\n  - child 1\n  - child 2");
   });
 });
+
+describe("CreateNewItem checkbox state and cursor placement", () => {
+  const getZoomRange = { getZoomRange: (): null => null };
+
+  function stateWithCursor(state: string) {
+    const lines = state.split("\n");
+    const line = lines.findIndex((text) => text.includes("|"));
+    const ch = lines[line].indexOf("|");
+    return {
+      text: state.replace("|", ""),
+      cursor: { line, ch },
+    };
+  }
+
+  function expectSplit(before: string, after: string, insertAfter = true) {
+    const root = makeRoot({
+      editor: makeEditor(stateWithCursor(before)),
+      settings: makeSettings(),
+    });
+    const op = new CreateNewItem(root, "  ", getZoomRange, insertAfter);
+
+    op.perform();
+
+    const expected = stateWithCursor(after);
+    expect(root.print()).toBe(expected.text);
+    expect(root.getCursor()).toEqual(expected.cursor);
+    expect(op.shouldUpdate()).toBe(true);
+    expect(op.shouldStopPropagation()).toBe(true);
+  }
+
+  describe.each(["X", "x", "-", "!", " "])("checkbox [%s]", (state) => {
+    test("at content start keeps the original text and state below, with the cursor above", () => {
+      expectSplit(`- [${state}] |Task`, `- [ ] |\n- [${state}] Task`);
+    });
+
+    test("after one content character keeps the original state above and the cursor below", () => {
+      expectSplit(`- [${state}] T|ask`, `- [${state}] T\n- [ ] |ask`);
+    });
+
+    test("at content end creates an unchecked item below", () => {
+      expectSplit(`- [${state}] Task|`, `- [${state}] Task\n- [ ] |`);
+    });
+  });
+
+  test.each([
+    {
+      scenario: "one extra space before the cursor is content, not a separator",
+      before: "- [X]  |Task",
+      after: "- [ ] \n- [X]  |Task",
+    },
+    {
+      scenario: "multiple extra spaces before the cursor are preserved below",
+      before: "- [!]   |Task",
+      after: "- [ ] \n- [!]   |Task",
+    },
+    {
+      scenario: "an extra tab before the cursor counts as a content character",
+      before: "- [x] \t|Task",
+      after: "- [ ] \n- [x] \t|Task",
+    },
+    {
+      scenario: "a tab bullet separator does not count as content",
+      before: "-\t[X] |Task",
+      after: "-\t[ ] |\n-\t[X] Task",
+    },
+    {
+      scenario: "a tab checkbox separator does not count as content",
+      before: "- [-]\t|Task",
+      after: "- [ ] |\n- [-]\tTask",
+    },
+    {
+      scenario:
+        "a space to the right of content start stays with the text below",
+      before: "- [X] | Task",
+      after: "- [ ] |\n- [X]  Task",
+    },
+    {
+      scenario: "tabs and spaces to the right of content start are not trimmed",
+      before: "- [!] |\t Task",
+      after: "- [ ] |\n- [!] \t Task",
+    },
+    {
+      scenario: "spaces after nonempty left text are not moved to the new item",
+      before: "- [X] Task  |tail",
+      after: "- [X] Task  \n- [ ] |tail",
+    },
+    {
+      scenario: "a plain bullet also keeps the cursor above at content start",
+      before: "- |Task",
+      after: "- |\n- Task",
+    },
+    {
+      scenario:
+        "a plain bullet uses normal splitting for extra spaces and keeps the cursor below",
+      before: "-  |Task",
+      after: "-  \n- |Task",
+    },
+    {
+      scenario: "a plain bullet keeps the cursor below after one character",
+      before: "- T|ask",
+      after: "- T\n- |ask",
+    },
+    {
+      scenario: "nested alternate bullets preserve their indent and marker",
+      before: "- Parent\n  + [X] |Task",
+      after: "- Parent\n  + [ ] |\n  + [X] Task",
+    },
+    {
+      scenario:
+        "numbered checkboxes are renumbered with the cursor above at start",
+      before: "1. [!] |Task\n2. Next",
+      after: "1. [ ] |\n2. [!] Task\n3. Next",
+    },
+    {
+      scenario:
+        "numbered checkboxes preserve the state above on a middle split",
+      before: "1. [x] T|ask\n2. Next",
+      after: "1. [x] T\n2. [ ] |ask\n3. Next",
+    },
+    {
+      scenario:
+        "children and notes remain with the original text at content start",
+      before: "- [X] |Task\n  note\n  - Child\n- Tail",
+      after: "- [ ] |\n- [X] Task\n  note\n  - Child\n- Tail",
+    },
+    {
+      scenario: "children remain below the right-hand text on a middle split",
+      before: "- [!] T|ask\n  - Child",
+      after: "- [!] T\n- [ ] |ask\n  - Child",
+    },
+    {
+      scenario:
+        "content end creates an unchecked child when unfolded children exist",
+      before: "- [X] Task|\n  - Child",
+      after: "- [X] Task\n  - [ ] |\n  - Child",
+    },
+  ])("$scenario", ({ before, after }) => {
+    expectSplit(before, after);
+  });
+
+  test.each([
+    {
+      scenario: "start of a note below a checkbox-only first line",
+      before: "- [X] \n  |first second",
+      after: "- [X] \n  \n- [ ] |first second",
+    },
+    {
+      scenario: "middle of a note below a checkbox-only first line",
+      before: "- [X] \n  first |second",
+      after: "- [X] \n  first \n- [ ] |second",
+    },
+    {
+      scenario: "end of a note below a checkbox-only first line",
+      before: "- [X] \n  first second|",
+      after: "- [X] \n  first second\n- [ ] |",
+    },
+    {
+      scenario: "middle of a note below an unchecked checkbox-only first line",
+      before: "- [ ] \n  first |second",
+      after: "- [ ] \n  first \n- [ ] |second",
+    },
+    {
+      scenario: "start of a note below a nonempty checkbox title",
+      before: "- [!] Task\n  |first second",
+      after: "- [!] Task\n  \n- [ ] |first second",
+    },
+    {
+      scenario: "middle of a note retains subsequent notes and children below",
+      before: "- [-] Task\n  first |second\n  next note\n  - Child",
+      after: "- [-] Task\n  first \n- [ ] |second\n  next note\n  - Child",
+    },
+    {
+      scenario: "end of a note with children keeps child-level creation",
+      before: "- [x] \n  first second|\n  - Child",
+      after: "- [x] \n  first second\n  - [ ] |\n  - Child",
+    },
+  ])("preserves continuation behaviour at $scenario", ({ before, after }) => {
+    expectSplit(before, after);
+  });
+
+  test("at content start preserves the original folded children without folding the new item", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: "- [X] Task\n  - Child",
+        cursor: { line: 0, ch: 6 },
+        getAllFoldedLines: () => [0],
+      }),
+      settings: makeSettings(),
+    });
+
+    new CreateNewItem(root, "  ", getZoomRange).perform();
+
+    expect(root.print()).toBe("- [ ] \n- [X] Task\n  - Child");
+    expect(root.getCursor()).toEqual({ line: 0, ch: 6 });
+    const [newItem, originalItem] = root.getChildren();
+    expect(newItem.isFoldRoot()).toBe(false);
+    expect(newItem.getChildren()).toHaveLength(0);
+    expect(originalItem.isFoldRoot()).toBe(true);
+    expect(originalItem.getChildren()).toHaveLength(1);
+  });
+
+  test.each([
+    { direction: "forward", anchor: 6, head: 7 },
+    { direction: "reverse", anchor: 7, head: 6 },
+  ])(
+    "removes a $direction selection starting at checkbox content",
+    ({ anchor, head }) => {
+      const editor = makeEditor({
+        text: "- [X] Task",
+        cursor: { line: 0, ch: head },
+      });
+      editor.listSelections = () => [
+        { anchor: { line: 0, ch: anchor }, head: { line: 0, ch: head } },
+      ];
+      const root = makeRoot({ editor, settings: makeSettings() });
+
+      new CreateNewItem(root, "  ", getZoomRange).perform();
+
+      expect(root.print()).toBe("- [X] \n- [ ] ask");
+      expect(root.getCursor()).toEqual({ line: 1, ch: 6 });
+    },
+  );
+
+  test.each([
+    { notes: "", children: "" },
+    { notes: "", children: "\n  - Child" },
+    { notes: "\n  note", children: "" },
+    { notes: "\n  note", children: "\n  - Child" },
+  ])(
+    "preserves zoom-root content-start behaviour (%j)",
+    ({ notes, children }) => {
+      const root = makeRoot({
+        editor: makeEditor({
+          text: `- [X] Task${notes}${children}`,
+          cursor: { line: 0, ch: 6 },
+        }),
+        settings: makeSettings(),
+      });
+      const zoomRange = {
+        getZoomRange: () => ({
+          from: { line: 0, ch: 0 },
+          to: root.getContentEnd(),
+        }),
+      };
+
+      new CreateNewItem(root, "  ", zoomRange).perform();
+
+      // Like #677, leave the existing multiline zoom-root split unchanged.
+      const indent = notes ? "" : "  ";
+      expect(root.print()).toBe(
+        `- [X] \n${indent}- [ ] Task${notes}${children}`,
+      );
+      expect(root.getCursor()).toEqual({ line: 1, ch: indent.length + 6 });
+    },
+  );
+
+  test("an empty checked item still creates an unchecked item below", () => {
+    expectSplit("- [X] |", "- [X] \n- [ ] |");
+  });
+
+  test("explicit insertion before preserves its split even at content start", () => {
+    expectSplit("- [X] |Task", "- [ ] |Task\n- [X] ", false);
+  });
+
+  test("Vim-style insertion above keeps its previous cursor and child behaviour", () => {
+    expectSplit(
+      "- [X] Task|\n  - Child",
+      "- [ ] |\n- [X] Task\n  - Child",
+      false,
+    );
+  });
+});
