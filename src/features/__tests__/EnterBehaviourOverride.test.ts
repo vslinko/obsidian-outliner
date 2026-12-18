@@ -233,7 +233,7 @@ describe("EnterBehaviourOverride", () => {
       parser,
       new ChangesApplicator(),
     );
-    const evalSpy = jest.spyOn(operationPerformer, "eval");
+    const evalSpy = jest.spyOn(operationPerformer, "applyOperation");
     const registerEditorExtension = jest.fn();
     const plugin = { registerEditorExtension } as unknown as Plugin;
 
