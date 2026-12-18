@@ -612,28 +612,38 @@ describe("CreateNewItem checkbox state and cursor placement", () => {
     },
   );
 
-  test("at zoom-root content start keeps the existing split into a first child", () => {
-    const root = makeRoot({
-      editor: makeEditor({
-        text: "- [X] Task\n  - Child",
-        cursor: { line: 0, ch: 6 },
-      }),
-      settings: makeSettings(),
-    });
-    const zoomRange = {
-      getZoomRange: () => ({
-        from: { line: 0, ch: 0 },
-        to: { line: 1, ch: 9 },
-      }),
-    };
+  test.each([
+    { notes: "", children: "" },
+    { notes: "", children: "\n  - Child" },
+    { notes: "\n  note", children: "" },
+    { notes: "\n  note", children: "\n  - Child" },
+  ])(
+    "preserves zoom-root content-start behaviour (%j)",
+    ({ notes, children }) => {
+      const root = makeRoot({
+        editor: makeEditor({
+          text: `- [X] Task${notes}${children}`,
+          cursor: { line: 0, ch: 6 },
+        }),
+        settings: makeSettings(),
+      });
+      const zoomRange = {
+        getZoomRange: () => ({
+          from: { line: 0, ch: 0 },
+          to: root.getContentEnd(),
+        }),
+      };
 
-    new CreateNewItem(root, "  ", zoomRange).perform();
+      new CreateNewItem(root, "  ", zoomRange).perform();
 
-    expect(root.print()).toBe("- [X] \n  - [ ] Task\n  - Child");
-    expect(root.getCursor()).toEqual({ line: 1, ch: 8 });
-    expect(root.getChildren()).toHaveLength(1);
-    expect(root.getChildren()[0].getChildren()).toHaveLength(2);
-  });
+      // Like #677, leave the existing multiline zoom-root split unchanged.
+      const indent = notes ? "" : "  ";
+      expect(root.print()).toBe(
+        `- [X] \n${indent}- [ ] Task${notes}${children}`,
+      );
+      expect(root.getCursor()).toEqual({ line: 1, ch: indent.length + 6 });
+    },
+  );
 
   test("an empty checked item still creates an unchecked item below", () => {
     expectSplit("- [X] |", "- [X] \n- [ ] |");

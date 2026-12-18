@@ -139,6 +139,7 @@ export class CreateNewItem implements Operation {
       /^[ \t]*$/.test(oldLines[0].slice(checkbox.length));
     const insertBefore =
       this.after &&
+      (!zoomRange || lines[0].from.line !== zoomRange.from.line) &&
       !onChildLevel &&
       selection.from === selection.to &&
       cursor.line === lines[0].from.line &&

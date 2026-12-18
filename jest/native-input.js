@@ -230,19 +230,31 @@ module.exports = class NativeInput {
       }
       return;
     }
-    if (["escape", "enter", "tab", "shiftTab"].includes(opts.action)) {
-      const escape = opts.action === "escape";
-      const tab = opts.action === "tab" || opts.action === "shiftTab";
-      const key = escape ? "Escape" : tab ? "Tab" : "Enter";
-      const keyCode = escape ? 27 : tab ? 9 : 13;
+    const key = {
+      escape: "Escape",
+      enter: "Enter",
+      tab: "Tab",
+      shiftTab: "Tab",
+      arrowLeft: "ArrowLeft",
+      arrowRight: "ArrowRight",
+    }[opts.action];
+    if (key) {
+      const keyCode = {
+        Escape: 27,
+        Enter: 13,
+        Tab: 9,
+        ArrowLeft: 37,
+        ArrowRight: 39,
+      }[key];
+      const enter = key === "Enter";
       const modifiers = opts.action === "shiftTab" ? 8 : 0;
       await connection.send("Input.dispatchKeyEvent", {
-        type: escape || tab ? "rawKeyDown" : "keyDown",
+        type: enter ? "keyDown" : "rawKeyDown",
         key,
         code: key,
         modifiers,
-        text: escape || tab ? undefined : "\r",
-        unmodifiedText: escape || tab ? undefined : "\r",
+        text: enter ? "\r" : undefined,
+        unmodifiedText: enter ? "\r" : undefined,
         windowsVirtualKeyCode: keyCode,
         nativeVirtualKeyCode: keyCode,
       });
