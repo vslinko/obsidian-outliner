@@ -309,6 +309,10 @@ export class DragAndDrop implements Feature {
     const pos = editor.offsetToPos(posOffset);
     const root = this.parser.parse(editor, pos);
     if (!root) {
+      new Notice(
+        "Outliner cannot drag this list structure. Check indented text or code blocks, or move the item with cut and paste.",
+        5000,
+      );
       return;
     }
 
