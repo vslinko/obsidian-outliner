@@ -1,5 +1,5 @@
 import { ChangesApplicator } from "./ChangesApplicator";
-import { Parser } from "./Parser";
+import { ParseOptions, Parser } from "./Parser";
 
 import { MyEditor } from "../editor";
 import { Operation } from "../operations/Operation";
@@ -30,8 +30,9 @@ export class OperationPerformer {
     cb: (root: Root) => Operation,
     editor: MyEditor,
     cursor = editor.getCursor(),
+    parseOptions?: ParseOptions,
   ) {
-    const root = this.parser.parse(editor, cursor);
+    const root = this.parser.parse(editor, cursor, parseOptions);
 
     if (!root) {
       return { shouldUpdate: false, shouldStopPropagation: false };
