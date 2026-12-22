@@ -1,6 +1,6 @@
-const { TestEnvironment } = require("jest-environment-node");
-const WebSocket = require("ws");
-const NativeInput = require("./native-input");
+const { TestEnvironment } = require("jest-environment-node"); // eslint-disable-line @typescript-eslint/no-require-imports
+const WebSocket = require("ws"); // eslint-disable-line @typescript-eslint/no-require-imports
+const NativeInput = require("./native-input"); // eslint-disable-line @typescript-eslint/no-require-imports
 
 let idSeq = 1;
 

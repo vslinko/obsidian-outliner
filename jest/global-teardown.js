@@ -1,6 +1,6 @@
-const cp = require("child_process");
-const fs = require("fs");
-const debug = require("debug")("jest-obsidian");
+const cp = require("child_process"); // eslint-disable-line @typescript-eslint/no-require-imports
+const fs = require("fs"); // eslint-disable-line @typescript-eslint/no-require-imports
+const debug = require("debug")("jest-obsidian"); // eslint-disable-line @typescript-eslint/no-require-imports
 
 module.exports = () => {
   if (process.env.SKIP_OBSIDIAN) {

@@ -1,5 +1,5 @@
-const http = require("http");
-const WebSocket = require("ws");
+const http = require("http"); // eslint-disable-line @typescript-eslint/no-require-imports
+const WebSocket = require("ws"); // eslint-disable-line @typescript-eslint/no-require-imports
 
 const TIMEOUT = 5000;
 
