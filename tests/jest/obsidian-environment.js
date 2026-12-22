@@ -13,8 +13,20 @@ module.exports = class CustomEnvironment extends TestEnvironment {
     this.global.nativeInput = (opts) => this.nativeInput.run(opts);
 
     this.createCommand("applyState");
-    this.createCommand("simulateKeydown");
-    this.createCommand("insertText");
+    this.global.simulateKeydown = async (keys) => {
+      // Vim's DOM handler needs browser keyboard input. Other keys exercise
+      // the CodeMirror editor scope directly, as the Markdown specs expect.
+      if (["Escape", "KeyO"].includes(keys.split("-").at(-1))) {
+        const target = await this.runCommand("getNativeInputTarget");
+        await this.nativeInput.run({ action: "keydown", keys, ...target });
+      } else {
+        await this.runCommand("simulateKeydown", keys);
+      }
+    };
+    this.global.insertText = async (text) => {
+      const target = await this.runCommand("getNativeInputTarget");
+      await this.nativeInput.run({ action: "insertText", text, ...target });
+    };
     this.createCommand("executeCommandById");
     this.createCommand("setSetting");
     this.createCommand("resetSettings");
