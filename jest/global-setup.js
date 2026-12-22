@@ -1,9 +1,9 @@
-const cp = require("child_process"); // eslint-disable-line @typescript-eslint/no-require-imports
-const fs = require("fs"); // eslint-disable-line @typescript-eslint/no-require-imports
-const WebSocket = require("ws"); // eslint-disable-line @typescript-eslint/no-require-imports
-const { bridgeServerOptions } = require("./bridge-server"); // eslint-disable-line @typescript-eslint/no-require-imports
-const debug = require("debug")("jest-obsidian"); // eslint-disable-line @typescript-eslint/no-require-imports
-const { ClassicLevel } = require("classic-level"); // eslint-disable-line @typescript-eslint/no-require-imports
+const cp = require("child_process"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+const fs = require("fs"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+const WebSocket = require("ws"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+const { bridgeServerOptions } = require("./bridge-server"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+const debug = require("debug")("jest-obsidian"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+const { ClassicLevel } = require("classic-level"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
 
 const KILL_CMD =
   process.platform === "darwin"
@@ -171,7 +171,7 @@ module.exports = async () => {
     return;
   }
 
-  const { waitForReady } = require("./wait-for-ready"); // eslint-disable-line @typescript-eslint/no-require-imports
+  const { waitForReady } = require("./wait-for-ready"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
 
   cp.spawnSync(KILL_CMD[0], KILL_CMD.slice(1));
   await wait(2000);
@@ -201,7 +201,7 @@ module.exports = async () => {
       timeoutMs: STARTUP_TIMEOUT_MS,
     });
   } catch (error) {
-    require("./global-teardown")(); // eslint-disable-line @typescript-eslint/no-require-imports
+    require("./global-teardown")(); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
     throw error;
   }
   debug("Obsidian WebSocket ready");

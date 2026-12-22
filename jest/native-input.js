@@ -1,5 +1,5 @@
-const http = require("http"); // eslint-disable-line @typescript-eslint/no-require-imports
-const WebSocket = require("ws"); // eslint-disable-line @typescript-eslint/no-require-imports
+const http = require("http"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+const WebSocket = require("ws"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
 
 const TIMEOUT = 5000;
 
