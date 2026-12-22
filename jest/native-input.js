@@ -237,6 +237,8 @@ module.exports = class NativeInput {
       shiftTab: "Tab",
       arrowLeft: "ArrowLeft",
       arrowRight: "ArrowRight",
+      arrowDown: "ArrowDown",
+      arrowUp: "ArrowUp",
     }[opts.action];
     if (key) {
       const keyCode = {
@@ -245,6 +247,8 @@ module.exports = class NativeInput {
         Tab: 9,
         ArrowLeft: 37,
         ArrowRight: 39,
+        ArrowDown: 40,
+        ArrowUp: 38,
       }[key];
       const enter = key === "Enter";
       const modifiers = opts.action === "shiftTab" ? 8 : 0;
