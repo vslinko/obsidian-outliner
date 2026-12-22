@@ -44,7 +44,7 @@ export default tseslint.config(
       },
     },
     rules: {
-      // Keep Node timer exceptions explicit at each use in the Jest harness.
+      // Keep Node timer exceptions documented in the Jest harness.
       "obsidianmd/prefer-window-timers": "error",
     },
   },

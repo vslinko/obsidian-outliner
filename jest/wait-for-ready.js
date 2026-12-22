@@ -1,3 +1,5 @@
+/* eslint-disable obsidianmd/prefer-window-timers -- Jest startup runs in Node without an Obsidian window. */
+
 function waitForReady({ wss, child, timeoutMs }) {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -7,7 +9,7 @@ function waitForReady({ wss, child, timeoutMs }) {
         return;
       }
       settled = true;
-      clearTimeout(timer); // eslint-disable-line obsidianmd/prefer-window-timers -- Jest startup runs in Node without an Obsidian window.
+      clearTimeout(timer);
       wss.off("connection", onConnection);
       child.off("exit", onExit);
       child.off("error", onError);
@@ -22,7 +24,6 @@ function waitForReady({ wss, child, timeoutMs }) {
       }
     };
 
-    // eslint-disable-next-line obsidianmd/prefer-window-timers -- Jest startup runs in Node without an Obsidian window.
     const timer = setTimeout(() => {
       settle(new Error(`Obsidian did not send ready within ${timeoutMs} ms`));
     }, timeoutMs);

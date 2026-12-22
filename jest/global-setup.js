@@ -1,9 +1,14 @@
-const cp = require("child_process"); // eslint-disable-line @typescript-eslint/no-require-imports, obsidianmd/no-nodejs-modules -- Jest setup runs in Node, uses CommonJS, and launches the isolated desktop app.
-const fs = require("fs"); // eslint-disable-line @typescript-eslint/no-require-imports, obsidianmd/no-nodejs-modules -- Jest setup runs in Node, uses CommonJS, and prepares the test profile and vault.
-const WebSocket = require("ws"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
-const { bridgeServerOptions } = require("./bridge-server"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
-const debug = require("debug")("jest-obsidian"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
-const { ClassicLevel } = require("classic-level"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+/* eslint-disable @typescript-eslint/no-require-imports -- Jest setup runs in Node and uses CommonJS. */
+/* eslint-disable obsidianmd/no-nodejs-modules -- Jest setup uses Node APIs to launch the isolated desktop app and prepare its profile and vault. */
+/* eslint-disable obsidianmd/no-global-this -- Jest setup/teardown share state through Node globals, not an Obsidian window. */
+/* eslint-disable obsidianmd/prefer-window-timers -- Jest setup runs in Node without an Obsidian window. */
+
+const cp = require("child_process");
+const fs = require("fs");
+const WebSocket = require("ws");
+const { bridgeServerOptions } = require("./bridge-server");
+const debug = require("debug")("jest-obsidian");
+const { ClassicLevel } = require("classic-level");
 
 const KILL_CMD =
   process.platform === "darwin"
@@ -34,12 +39,12 @@ const VAULT_DIR = process.cwd() + "/vault";
 const STARTUP_TIMEOUT_MS =
   Number(process.env.OBSIDIAN_STARTUP_TIMEOUT_MS) || 120000;
 
-global.originalObsidianConfig = null; // eslint-disable-line obsidianmd/no-global-this -- Jest shares setup/teardown state through Node globals, not an Obsidian window.
-global.OBSIDIAN_CONFIG_PATH = OBSIDIAN_CONFIG_PATH; // eslint-disable-line obsidianmd/no-global-this -- Jest shares setup/teardown state through Node globals, not an Obsidian window.
-global.KILL_CMD = KILL_CMD; // eslint-disable-line obsidianmd/no-global-this -- Jest shares setup/teardown state through Node globals, not an Obsidian window.
+global.originalObsidianConfig = null;
+global.OBSIDIAN_CONFIG_PATH = OBSIDIAN_CONFIG_PATH;
+global.KILL_CMD = KILL_CMD;
 
 function wait(t) {
-  return new Promise((resolve) => setTimeout(resolve, t)); // eslint-disable-line obsidianmd/prefer-window-timers -- Jest setup runs in Node without a window.
+  return new Promise((resolve) => setTimeout(resolve, t));
 }
 
 function runForAWhile({ timeout, fileToCheck }) {
@@ -48,11 +53,9 @@ function runForAWhile({ timeout, fileToCheck }) {
     const start = Date.now();
     const obsidian = cp.spawn(OBSIDIAN_APP_CMD[0], OBSIDIAN_APP_CMD.slice(1));
     obsidian.on("error", reject);
-    // eslint-disable-next-line obsidianmd/prefer-window-timers -- Jest startup polling uses Node timers, not an Obsidian window.
     const i = setInterval(() => {
       if (fs.existsSync(fileToCheck)) {
-        clearInterval(i); // eslint-disable-line obsidianmd/prefer-window-timers -- Jest startup polling uses Node timers, not an Obsidian window.
-        // eslint-disable-next-line obsidianmd/prefer-window-timers -- Jest setup runs in Node without a window.
+        clearInterval(i);
         setTimeout(() => {
           cp.spawnSync(KILL_CMD[0], KILL_CMD.slice(1));
           resolve();
@@ -61,7 +64,7 @@ function runForAWhile({ timeout, fileToCheck }) {
       }
       const diff = Date.now() - start;
       if (diff > timeout) {
-        clearInterval(i); // eslint-disable-line obsidianmd/prefer-window-timers -- Jest startup polling uses Node timers, not an Obsidian window.
+        clearInterval(i);
         cp.spawnSync(KILL_CMD[0], KILL_CMD.slice(1));
         reject();
       }
@@ -174,7 +177,7 @@ module.exports = async () => {
     return;
   }
 
-  const { waitForReady } = require("./wait-for-ready"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+  const { waitForReady } = require("./wait-for-ready");
 
   cp.spawnSync(KILL_CMD[0], KILL_CMD.slice(1));
   await wait(2000);
@@ -182,7 +185,7 @@ module.exports = async () => {
   await prepareObsidian();
   await prepareVault();
 
-  global.wss = new WebSocket.Server(bridgeServerOptions({ port: 8080 })); // eslint-disable-line obsidianmd/no-global-this -- Jest teardown accesses the server through Node globals, not an Obsidian window.
+  global.wss = new WebSocket.Server(bridgeServerOptions({ port: 8080 }));
 
   debug(`Running "${OBSIDIAN_APP_CMD[0]}"`);
   const obsidian = cp.exec(OBSIDIAN_APP_CMD.join(" "), {
@@ -204,7 +207,7 @@ module.exports = async () => {
       timeoutMs: STARTUP_TIMEOUT_MS,
     });
   } catch (error) {
-    require("./global-teardown")(); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+    require("./global-teardown")();
     throw error;
   }
   debug("Obsidian WebSocket ready");

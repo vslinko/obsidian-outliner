@@ -124,7 +124,7 @@ test("Node harness requires explicit exceptions for native timers", async () => 
   );
 });
 
-test("Jest startup helper documents its two Node timer exceptions", async () => {
+test("Jest startup helper documents its file-level Node timer exception", async () => {
   const harnessEslint = new ESLint({
     cwd: fileURLToPath(new URL("../", import.meta.url)),
   });

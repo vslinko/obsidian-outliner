@@ -1,5 +1,8 @@
-const http = require("http"); // eslint-disable-line @typescript-eslint/no-require-imports, obsidianmd/no-nodejs-modules -- Jest's Node/CommonJS harness discovers isolated desktop CDP targets over HTTP.
-const WebSocket = require("ws"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+/* eslint-disable @typescript-eslint/no-require-imports -- Jest's CDP client runs in Node and uses CommonJS. */
+/* eslint-disable obsidianmd/prefer-window-timers -- Jest's CDP client runs in Node without an Obsidian window. */
+
+const http = require("http"); // eslint-disable-line obsidianmd/no-nodejs-modules -- Jest's Node/CommonJS harness discovers isolated desktop CDP targets over HTTP.
+const WebSocket = require("ws");
 
 const TIMEOUT = 5000;
 
@@ -32,17 +35,16 @@ class Connection {
     this.contexts = new Set();
     this.id = 0;
     this.ready = new Promise((resolve, reject) => {
-      // eslint-disable-next-line obsidianmd/prefer-window-timers -- Jest's CDP client runs in Node without an Obsidian window.
       const timer = setTimeout(() => {
         this.ws.terminate();
         reject(new Error("CDP connection timed out"));
       }, TIMEOUT);
       this.ws.once("open", () => {
-        clearTimeout(timer); // eslint-disable-line obsidianmd/prefer-window-timers -- Jest's CDP client runs in Node without an Obsidian window.
+        clearTimeout(timer);
         resolve();
       });
       this.ws.once("error", (error) => {
-        clearTimeout(timer); // eslint-disable-line obsidianmd/prefer-window-timers -- Jest's CDP client runs in Node without an Obsidian window.
+        clearTimeout(timer);
         reject(error);
       });
     });
@@ -54,7 +56,7 @@ class Connection {
       const callback = this.pending.get(message.id);
       if (callback) {
         this.pending.delete(message.id);
-        clearTimeout(callback.timer); // eslint-disable-line obsidianmd/prefer-window-timers -- Jest's CDP client runs in Node without an Obsidian window.
+        clearTimeout(callback.timer);
         if (message.error)
           callback.reject(new Error(JSON.stringify(message.error)));
         else callback.resolve(message.result);
@@ -62,7 +64,7 @@ class Connection {
     });
     this.ws.on("close", () => {
       for (const callback of this.pending.values()) {
-        clearTimeout(callback.timer); // eslint-disable-line obsidianmd/prefer-window-timers -- Jest's CDP client runs in Node without an Obsidian window.
+        clearTimeout(callback.timer);
         callback.reject(new Error("CDP target closed"));
       }
       this.pending.clear();
@@ -73,7 +75,6 @@ class Connection {
     await this.ready;
     return new Promise((resolve, reject) => {
       const id = ++this.id;
-      // eslint-disable-next-line obsidianmd/prefer-window-timers -- Jest's CDP client runs in Node without an Obsidian window.
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error(`CDP ${method} timed out`));
