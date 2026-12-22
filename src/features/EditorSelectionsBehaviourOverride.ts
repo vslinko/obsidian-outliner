@@ -1,6 +1,7 @@
 import { Plugin } from "obsidian";
 
-import { ViewPlugin, ViewUpdate } from "@codemirror/view";
+import { EditorSelection, Prec } from "@codemirror/state";
+import { EditorView, ViewPlugin, ViewUpdate, keymap } from "@codemirror/view";
 
 import { Feature } from "./Feature";
 
@@ -54,9 +55,54 @@ export class EditorSelectionsBehaviourOverride implements Feature {
         };
       }),
     );
+    this.plugin.registerEditorExtension(
+      Prec.highest(keymap.of([{ key: "ArrowDown", run: this.movePastFold }])),
+    );
   }
 
   async unload() {}
+
+  private movePastFold = (view: EditorView) => {
+    const { selection } = view.state;
+    if (
+      view.composing ||
+      this.settings.keepCursorWithinContent === "never" ||
+      selection.ranges.length !== 1 ||
+      !selection.main.empty
+    ) {
+      return false;
+    }
+
+    const editor = getEditorFromState(view.state);
+    if (!editor) {
+      return false;
+    }
+    const root = this.parser.parse(editor);
+    const list = root?.getListUnderCursor();
+    if (!list?.isFoldRoot()) {
+      return false;
+    }
+
+    // A wrapped folded line can make native Down stop at the hidden fold end.
+    // Leave movement within visible visual rows (and out of the fold) native.
+    const next = view.moveVertically(selection.main, true);
+    const nextLine = editor.offsetToPos(next.head).line;
+    const foldEndLine = list.getContentEndIncludingChildren().line;
+    if (nextLine <= root.getCursor().line || nextLine > foldEndLine) {
+      return false;
+    }
+    const afterFold = view.moveVertically(next, true);
+    if (editor.offsetToPos(afterFold.head).line <= foldEndLine) {
+      // There is no following visible row, for example at the document end.
+      return false;
+    }
+    view.dispatch({
+      selection: EditorSelection.create([afterFold]),
+      scrollIntoView: true,
+      userEvent: "select",
+    });
+    return true;
+  };
 
   private handleSelectionsChanges = (editor: MyEditor) => {
     const root = this.parser.parse(editor);
