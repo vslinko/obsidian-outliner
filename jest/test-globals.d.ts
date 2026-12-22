@@ -201,6 +201,8 @@ declare function nativeInput(opts: {
     | "shiftTab"
     | "arrowLeft"
     | "arrowRight"
+    | "moveListUp"
+    | "moveListDown"
     | "editorSetup"
     | "editorRestore"
     | "reset";

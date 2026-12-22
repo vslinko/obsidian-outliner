@@ -237,6 +237,8 @@ module.exports = class NativeInput {
       shiftTab: "Tab",
       arrowLeft: "ArrowLeft",
       arrowRight: "ArrowRight",
+      moveListUp: "ArrowUp",
+      moveListDown: "ArrowDown",
     }[opts.action];
     if (key) {
       const keyCode = {
@@ -245,9 +247,15 @@ module.exports = class NativeInput {
         Tab: 9,
         ArrowLeft: 37,
         ArrowRight: 39,
+        ArrowUp: 38,
+        ArrowDown: 40,
       }[key];
       const enter = key === "Enter";
-      const modifiers = opts.action === "shiftTab" ? 8 : 0;
+      const modifiers = opts.action.startsWith("moveList")
+        ? (process.platform === "darwin" ? 4 : 2) | 8
+        : opts.action === "shiftTab"
+          ? 8
+          : 0;
       await connection.send("Input.dispatchKeyEvent", {
         type: enter ? "keyDown" : "rawKeyDown",
         key,
