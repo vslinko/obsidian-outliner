@@ -1,4 +1,4 @@
-const jestExpect = global.expect;
+const jestExpect = global.expect; // eslint-disable-line obsidianmd/no-global-this -- Matchers extend Jest's Node-global expect, not an Obsidian window.
 
 function stateToString(state) {
   const lines = state.value.split("\n");

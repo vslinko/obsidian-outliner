@@ -32,7 +32,8 @@ export default tseslint.config(
     },
   },
   {
-    files: ["jest/wait-for-ready.js", "jest/bridge-server.js"],
+    files: ["tests/jest/wait-for-ready.js", "tests/jest/bridge-server.js"],
+    plugins: { obsidianmd },
     languageOptions: {
       sourceType: "commonjs",
       // This helper runs in the Node-only Jest setup, not inside Obsidian.
@@ -41,6 +42,10 @@ export default tseslint.config(
         setTimeout: "readonly",
         clearTimeout: "readonly",
       },
+    },
+    rules: {
+      // Keep Node timer exceptions documented in the Jest harness.
+      "obsidianmd/prefer-window-timers": "error",
     },
   },
 );

@@ -7,9 +7,9 @@
     "dev": "rollup --config rollup.config.mjs -w --configWithTests",
     "build-with-tests": "rollup --config rollup.config.mjs --configWithTests",
     "build": "rollup --config rollup.config.mjs",
-    "lint": "prettier --check src jest/test-globals.d.ts jest/wait-for-ready.js jest/bridge-server.js && eslint src jest/test-globals.d.ts jest/wait-for-ready.js jest/bridge-server.js && node --test scripts/lint-policy.test.mjs",
+    "lint": "prettier --check src tests/jest/test-globals.d.ts tests/jest/wait-for-ready.js tests/jest/bridge-server.js && eslint src tests/jest/test-globals.d.ts tests/jest/wait-for-ready.js tests/jest/bridge-server.js && node --test scripts/lint-policy.test.mjs",
     "test": "jest --forceExit",
-    "test:unit": "SKIP_OBSIDIAN=1 jest --forceExit src jest/__tests__",
+    "test:unit": "SKIP_OBSIDIAN=1 jest --forceExit src tests/jest/__tests__",
     "test:release": "node --test scripts/release.test.mjs",
     "prepare": "husky"
   },

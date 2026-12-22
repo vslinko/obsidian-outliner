@@ -15,8 +15,8 @@
     "outDir": "dist"
   },
   "include": [
-    "jest/**/*.ts",
-    "jest/**/*.js",
+    "tests/jest/**/*.ts",
+    "tests/jest/**/*.js",
     "src/**/*.ts",
     ".prettierrc.js",
     "babel.config.js"

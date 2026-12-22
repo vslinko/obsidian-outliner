@@ -1,3 +1,5 @@
+/* eslint-disable obsidianmd/prefer-window-timers -- Jest startup runs in Node without an Obsidian window. */
+
 function waitForReady({ wss, child, timeoutMs }) {
   return new Promise((resolve, reject) => {
     let settled = false;

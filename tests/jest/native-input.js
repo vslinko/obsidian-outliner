@@ -1,5 +1,8 @@
-const http = require("http"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
-const WebSocket = require("ws"); // eslint-disable-line @typescript-eslint/no-require-imports -- Jest harness uses CommonJS.
+/* eslint-disable @typescript-eslint/no-require-imports -- Jest's CDP client runs in Node and uses CommonJS. */
+/* eslint-disable obsidianmd/prefer-window-timers -- Jest's CDP client runs in Node without an Obsidian window. */
+
+const http = require("http"); // eslint-disable-line obsidianmd/no-nodejs-modules -- Jest's Node/CommonJS harness discovers isolated desktop CDP targets over HTTP.
+const WebSocket = require("ws");
 
 const TIMEOUT = 5000;
 
