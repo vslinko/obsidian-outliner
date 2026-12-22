@@ -37,38 +37,20 @@ test("should move cursor to the start of content if cursor is on the bullet", ()
   expect(root.getCursor().ch).toBe(2); // At the start of content after bullet
 });
 
-test("should mock getFirstLineContentStartAfterCheckbox appropriately", () => {
+test("moves a cursor inside a checkbox to the parsed task content", () => {
   const root = makeRoot({
     editor: makeEditor({
-      text: "- [ ] task with checkbox\n  - item 1.1\n  - item 1.2\n- item 2",
-      cursor: { line: 0, ch: 3 }, // Cursor inside the checkbox
+      text: "- [ ] task with checkbox\n  - child",
+      cursor: { line: 0, ch: 3 },
     }),
-    settings: makeSettings(),
   });
-
-  // Mock the getFirstLineContentStartAfterCheckbox method
-  const listUnderCursor = root.getListUnderCursor();
-  const originalMethod = listUnderCursor.getFirstLineContentStartAfterCheckbox;
-  listUnderCursor.getFirstLineContentStartAfterCheckbox = jest
-    .fn()
-    .mockReturnValue({
-      line: 0,
-      ch: 6,
-    });
 
   const op = new KeepCursorWithinListContent(root);
   op.perform();
 
-  expect(
-    listUnderCursor.getFirstLineContentStartAfterCheckbox,
-  ).toHaveBeenCalled();
   expect(op.shouldStopPropagation()).toBe(true);
   expect(op.shouldUpdate()).toBe(true);
-  expect(root.getCursor().line).toBe(0);
-  expect(root.getCursor().ch).toBe(6); // The mocked position after checkbox
-
-  // Restore the original method
-  listUnderCursor.getFirstLineContentStartAfterCheckbox = originalMethod;
+  expect(root.getCursor()).toEqual({ line: 0, ch: 6 });
 });
 
 test("should move cursor to the start of indented notes content if cursor is before note indent", () => {
