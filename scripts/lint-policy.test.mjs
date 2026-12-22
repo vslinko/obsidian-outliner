@@ -103,12 +103,17 @@ for (const [ruleId, source] of [
   });
 }
 
-test("project policy permits default command hotkeys", async () => {
+test("project policy rejects default command hotkeys", async () => {
   const [result] = await eslint.lintText(
     "import { Plugin } from 'obsidian'; export function add(plugin: Plugin) { plugin.addCommand({id: 'test', name: 'Test', hotkeys: [{modifiers: ['Mod'], key: 'T'}], callback: () => {}}); }",
     { filePath: files[0] },
   );
-  assert.deepEqual(result.messages, []);
+  assert.ok(
+    result.messages.some(
+      ({ ruleId }) => ruleId === "obsidianmd/commands/no-default-hotkeys",
+    ),
+    JSON.stringify(result.messages),
+  );
 });
 
 test("Node harness requires explicit exceptions for native timers", async () => {
