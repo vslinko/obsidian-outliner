@@ -140,7 +140,7 @@ module.exports = class NativeInput {
       }
     }
     throw new Error(
-      `No CDP Obsidian ${window} document with installed handle fixture (targets=${pages.length})`,
+      `No marked CDP Obsidian ${window} document (targets=${pages.length})`,
     );
   }
 
@@ -203,7 +203,8 @@ module.exports = class NativeInput {
     if (opts.action === "editorSnapshot") {
       return connection.evaluate(`(() => {
         const app = window.ObsidianOutlinerPlugin.app;
-        const editor = app.workspace.activeLeaf.view.editor;
+        const editor = app.workspace.getMostRecentLeaf()?.view.editor;
+        if (!editor) throw new Error("No active Markdown editor for native snapshot");
         return {
           focused: editor.hasFocus(),
           livePreview: !!editor.cm.dom.closest(".is-live-preview"),
@@ -217,6 +218,35 @@ module.exports = class NativeInput {
     }
     if (opts.action === "insertText") {
       await connection.send("Input.insertText", { text: opts.text });
+      return;
+    }
+    if (opts.action === "keydown") {
+      // CDP virtual key codes are protocol fields, not deprecated DOM
+      // KeyboardEvent properties. Chromium constructs the trusted event.
+      const parts = opts.keys.split("-");
+      const code = parts.pop();
+      const modifiers = parts.reduce((value, part) => {
+        const flag = { alt: 1, ctrl: 2, cmd: 4, shift: 8 }[part.toLowerCase()];
+        if (!flag) throw new Error(`Unknown key modifier ${part}`);
+        return value | flag;
+      }, 0);
+      if (code !== "Escape" && code !== "KeyO")
+        throw new Error(`Unsupported native test key ${code}`);
+      const params = {
+        code,
+        key: code === "KeyO" ? (modifiers & 8 ? "O" : "o") : "Escape",
+        modifiers,
+        windowsVirtualKeyCode: code === "KeyO" ? 79 : 27,
+        nativeVirtualKeyCode: code === "KeyO" ? 79 : 27,
+      };
+      await connection.send("Input.dispatchKeyEvent", {
+        type: "rawKeyDown",
+        ...params,
+      });
+      await connection.send("Input.dispatchKeyEvent", {
+        type: "keyUp",
+        ...params,
+      });
       return;
     }
     if (opts.action === "undo") {

@@ -17,7 +17,8 @@ class ReleaseNotesModal extends Modal {
   onOpen() {
     this.titleEl.setText(this.title);
 
-    MarkdownRenderer.renderMarkdown(
+    MarkdownRenderer.render(
+      this.plugin.app,
       this.content,
       this.contentEl,
       "",

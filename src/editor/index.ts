@@ -146,6 +146,19 @@ export class MyEditor {
     return res;
   }
 
+  isEventFromEditor(event: KeyboardEvent): boolean {
+    const content = this.view.contentDOM;
+    const target = event.target as Node | null;
+    // Obsidian relays pop-out events through the main window, preserving the
+    // original target but not composedPath(). Avoid cross-window instanceof.
+    return (
+      event.composedPath().includes(content) ||
+      (!!target &&
+        typeof target.nodeType === "number" &&
+        content.contains(target))
+    );
+  }
+
   triggerOnKeyDown(e: KeyboardEvent): void {
     runScopeHandlers(this.view, e, "editor");
   }

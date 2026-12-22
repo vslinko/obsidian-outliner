@@ -1,5 +1,6 @@
 import { Command, Modal, Plugin } from "obsidian";
 
+import { EditorCommandEvents } from "../../services/EditorCommandEvents";
 import { ObsidianSettings } from "../../services/ObsidianSettings";
 import { OperationPerformer } from "../../services/OperationPerformer";
 import { Settings } from "../../services/Settings";
@@ -43,7 +44,7 @@ jest.mock(
       }
     },
     MarkdownRenderer: {
-      renderMarkdown: (...args: unknown[]) => mockRender(...args),
+      render: (...args: unknown[]) => mockRender(...args),
     },
     Notice: jest.fn(),
   }),
@@ -96,11 +97,17 @@ describe("command registration and modal async boundaries", () => {
 
   test("retains command IDs, callbacks and original default hotkeys", async () => {
     const { plugin, addCommand, settings } = setup();
-    await new ListsFoldingCommands(plugin, {} as ObsidianSettings).load();
+    const events = {} as EditorCommandEvents;
+    await new ListsFoldingCommands(
+      plugin,
+      {} as ObsidianSettings,
+      events,
+    ).load();
     await new ListsMovementCommands(
       plugin,
       {} as ObsidianSettings,
       {} as OperationPerformer,
+      events,
     ).load();
     await new SystemInfo(plugin, settings).load();
     const commands = addCommand.mock.calls.map(([command]) => command);
@@ -160,6 +167,7 @@ describe("command registration and modal async boundaries", () => {
     const { plugin, settings, save } = setup();
     await new ReleaseNotesAnnouncement(plugin, settings).load();
     expect(mockRender).toHaveBeenCalledWith(
+      plugin.app,
       expect.stringContaining("Release notes"),
       expect.anything(),
       "",

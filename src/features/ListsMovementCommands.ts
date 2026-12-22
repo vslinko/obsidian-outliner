@@ -7,6 +7,7 @@ import { IndentList } from "../operations/IndentList";
 import { MoveListDown } from "../operations/MoveListDown";
 import { MoveListUp } from "../operations/MoveListUp";
 import { OutdentList } from "../operations/OutdentList";
+import { EditorCommandEvents } from "../services/EditorCommandEvents";
 import { ObsidianSettings } from "../services/ObsidianSettings";
 import { OperationPerformer } from "../services/OperationPerformer";
 import { createEditorCallback } from "../utils/createEditorCallback";
@@ -16,6 +17,7 @@ export class ListsMovementCommands implements Feature {
     private plugin: Plugin,
     private obsidianSettings: ObsidianSettings,
     private operationPerformer: OperationPerformer,
+    private commandEvents: EditorCommandEvents,
   ) {}
 
   async load() {
@@ -23,7 +25,7 @@ export class ListsMovementCommands implements Feature {
       id: "move-list-item-up",
       icon: "arrow-up",
       name: "Move list and sublists up",
-      editorCallback: createEditorCallback(this.moveListUp),
+      editorCallback: createEditorCallback(this.moveListUp, this.commandEvents),
       hotkeys: [
         {
           modifiers: ["Mod", "Shift"],
@@ -36,7 +38,10 @@ export class ListsMovementCommands implements Feature {
       id: "move-list-item-down",
       icon: "arrow-down",
       name: "Move list and sublists down",
-      editorCallback: createEditorCallback(this.moveListDown),
+      editorCallback: createEditorCallback(
+        this.moveListDown,
+        this.commandEvents,
+      ),
       hotkeys: [
         {
           modifiers: ["Mod", "Shift"],
@@ -49,7 +54,7 @@ export class ListsMovementCommands implements Feature {
       id: "indent-list",
       icon: "indent",
       name: "Indent the list and sublists",
-      editorCallback: createEditorCallback(this.indentList),
+      editorCallback: createEditorCallback(this.indentList, this.commandEvents),
       hotkeys: [],
     });
 
@@ -57,7 +62,10 @@ export class ListsMovementCommands implements Feature {
       id: "outdent-list",
       icon: "outdent",
       name: "Outdent the list and sublists",
-      editorCallback: createEditorCallback(this.outdentList),
+      editorCallback: createEditorCallback(
+        this.outdentList,
+        this.commandEvents,
+      ),
       hotkeys: [],
     });
   }

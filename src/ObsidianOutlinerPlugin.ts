@@ -20,6 +20,7 @@ import { TabBehaviourOverride } from "./features/TabBehaviourOverride";
 import { VerticalLines } from "./features/VerticalLines";
 import { VimOBehaviourOverride } from "./features/VimOBehaviourOverride";
 import { ChangesApplicator } from "./services/ChangesApplicator";
+import { EditorCommandEvents } from "./services/EditorCommandEvents";
 import { IMEDetector } from "./services/IMEDetector";
 import { Logger } from "./services/Logger";
 import { ObsidianSettings } from "./services/ObsidianSettings";
@@ -57,8 +58,10 @@ export default class ObsidianOutlinerPlugin extends Plugin {
     this.imeDetector = new IMEDetector();
     await this.imeDetector.load();
 
+    const commandEvents = new EditorCommandEvents(this);
     this.features = [
       // service features
+      commandEvents,
       // new ReleaseNotesAnnouncement(this, this.settings),
       new SettingsTab(this, this.settings),
       new SystemInfo(this, this.settings),
@@ -68,8 +71,9 @@ export default class ObsidianOutlinerPlugin extends Plugin {
         this,
         this.obsidianSettings,
         this.operationPerformer,
+        commandEvents,
       ),
-      new ListsFoldingCommands(this, this.obsidianSettings),
+      new ListsFoldingCommands(this, this.obsidianSettings, commandEvents),
 
       // features based on settings.keepCursorWithinContent
       new EditorSelectionsBehaviourOverride(

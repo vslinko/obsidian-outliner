@@ -3,6 +3,7 @@ import { Notice, Plugin } from "obsidian";
 import { Feature } from "./Feature";
 
 import { MyEditor } from "../editor";
+import { EditorCommandEvents } from "../services/EditorCommandEvents";
 import { ObsidianSettings } from "../services/ObsidianSettings";
 import { createEditorCallback } from "../utils/createEditorCallback";
 
@@ -10,6 +11,7 @@ export class ListsFoldingCommands implements Feature {
   constructor(
     private plugin: Plugin,
     private obsidianSettings: ObsidianSettings,
+    private commandEvents: EditorCommandEvents,
   ) {}
 
   async load() {
@@ -17,7 +19,7 @@ export class ListsFoldingCommands implements Feature {
       id: "fold",
       icon: "chevrons-down-up",
       name: "Fold the list",
-      editorCallback: createEditorCallback(this.fold),
+      editorCallback: createEditorCallback(this.fold, this.commandEvents),
       hotkeys: [
         {
           modifiers: ["Mod"],
@@ -30,7 +32,7 @@ export class ListsFoldingCommands implements Feature {
       id: "unfold",
       icon: "chevrons-up-down",
       name: "Unfold the list",
-      editorCallback: createEditorCallback(this.unfold),
+      editorCallback: createEditorCallback(this.unfold, this.commandEvents),
       hotkeys: [
         {
           modifiers: ["Mod"],
