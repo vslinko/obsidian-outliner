@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 
-import NativeInput from "../../../jest/native-input";
+import NativeInput from "../../../tests/jest/native-input";
 
 describe("ArrowDown out of a folded parent (#549), real Obsidian", () => {
   const native = new NativeInput();
