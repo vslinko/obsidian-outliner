@@ -32,7 +32,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["jest/wait-for-ready.js", "jest/bridge-server.js"],
+    files: ["tests/jest/wait-for-ready.js", "tests/jest/bridge-server.js"],
     plugins: { obsidianmd },
     languageOptions: {
       sourceType: "commonjs",

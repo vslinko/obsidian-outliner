@@ -33,7 +33,7 @@ Rollup produces a CJS `dist/main.js`, injects `PLUGIN_VERSION` and `CHANGELOG_MD
 
 The Action runs in validation (`pr`) mode even for release events: its `release` mode creates a new draft and must not be used to replace or duplicate an already-created release. CI checks out its exact upstream commit separately and executes the unmodified bundled entrypoint, then checks the actual runner summary within the same shell step. Do not override reserved `GITHUB_STEP_SUMMARY` through YAML env or try to read a previous step's summary file. `scripts/obsidian-workflow.mjs` rejects inconclusive/skipped scanner results and checks production asset presence, version consistency, the release tag, and test-bridge markers. Run its regression tests with `node --test scripts/obsidian-workflow.test.mjs`.
 
-The TypeScript project includes the existing Jest JS helpers and root JS configs so the scanner's type-aware parser can analyze them; do not hide parser failures by treating an inconclusive scan as a pass. Production assets are built once by the preflight, retained as an immutable workflow artifact only on release events, and published only after both policy and full Linux tests pass. Publication does not execute repository code with write credentials.
+The Node-only Jest harness lives in `tests/jest/`, under the pinned scanner's built-in test-directory exclusion. Its local ESLint checks and unit/integration tests remain active; production plugin sources remain in scanner scope. Keep the Jest helpers in the TypeScript project for type resolution. Root JS configs are also included so the scanner's type-aware parser can analyze them; do not hide parser failures by treating an inconclusive scan as a pass. Production assets are built once by the preflight, retained as an immutable workflow artifact only on release events, and published only after both policy and full Linux tests pass. Publication does not execute repository code with write credentials.
 
 ## Where to Make Changes
 
@@ -44,7 +44,7 @@ The TypeScript project includes the existing Jest JS helpers and root JS configs
 - `src/services/Parser.ts`, `OperationPerformer.ts`, and `ChangesApplicator.ts`: parse editor text → clone the original model → perform an operation → apply the diff. Reuse this path for list edits rather than duplicating parsing or editor updates.
 - `src/services/Settings.ts` and `ObsidianSettings.ts`: plugin settings and Obsidian-level configuration respectively.
 - `src/__mocks__.ts`: unit-test helpers such as `makeEditor`, `makeRoot`, and `makeSettings`.
-- `src/ObsidianOutlinerPluginWithTests.ts` and `jest/`: test entry point and integration harness.
+- `src/ObsidianOutlinerPluginWithTests.ts` and `tests/jest/`: test entry point and integration harness.
 
 ## Choosing Checks
 
@@ -56,7 +56,7 @@ The TypeScript project includes the existing Jest JS helpers and root JS configs
 
 ### Jest Environment and Safety
 
-Integration tests require a graphical Obsidian installation: the harness supports the macOS app path and Linux Flatpak (`md.obsidian.Obsidian`); see `jest/global-setup.js` for paths and commands. Linux CI supplies Xvfb and D-Bus.
+Integration tests require a graphical Obsidian installation: the harness supports the macOS app path and Linux Flatpak (`md.obsidian.Obsidian`); see `tests/jest/global-setup.js` for paths and commands. Linux CI supplies Xvfb and D-Bus.
 
 Build with `npm run build-with-tests` first. Jest setup prepares a `vault/` in the working directory, copies the bundle, starts a WebSocket server on port 8080, and launches Obsidian. The plugin and Jest environment connect to `ws://127.0.0.1:8080`. Merely opening a normal plugin instance is not sufficient.
 
@@ -75,11 +75,11 @@ npm run build-with-tests
 npx jest specs/features/EnterBehaviourOverride.spec.md --forceExit
 ```
 
-For harness diagnostics, set `DEBUG=jest-obsidian`. See `jest/global-setup.js`, `jest/obsidian-environment.js`, and `jest/global-teardown.js` for the actual lifecycle.
+For harness diagnostics, set `DEBUG=jest-obsidian`. See `tests/jest/global-setup.js`, `tests/jest/obsidian-environment.js`, and `tests/jest/global-teardown.js` for the actual lifecycle.
 
 ### Writing Integration Tests
 
-Markdown suites in `specs/features/*.spec.md` are parsed by `jest/md-spec-transformer.js`. Each `# heading` starts a test. Actions must start with `- `; key names and inline arguments use backticks. In editor states, `|` marks the cursor. Follow nearby specs for selection markers and more involved interactions.
+Markdown suites in `specs/features/*.spec.md` are parsed by `tests/jest/md-spec-transformer.js`. Each `# heading` starts a test. Actions must start with `- `; key names and inline arguments use backticks. In editor states, `|` marks the cursor. Follow nearby specs for selection markers and more involved interactions.
 
 ````markdown
 # Enter creates a sibling item
@@ -99,4 +99,4 @@ Markdown suites in `specs/features/*.spec.md` are parsed by `jest/md-spec-transf
 ```
 ````
 
-Supported actions are defined in `jest/md-spec-transformer.js`: `applyState`, `keydown`, `insertText`, `execute`, `setting`, `assertState`, `platform`, `drag`, `move`, and `drop`. Do not invent actions such as `assertSelection`; use the state assertions and syntax supported by the harness.
+Supported actions are defined in `tests/jest/md-spec-transformer.js`: `applyState`, `keydown`, `insertText`, `execute`, `setting`, `assertState`, `platform`, `drag`, `move`, and `drop`. Do not invent actions such as `assertSelection`; use the state assertions and syntax supported by the harness.

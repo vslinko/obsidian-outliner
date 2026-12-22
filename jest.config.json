@@ -2,14 +2,14 @@
   "clearMocks": true,
   "transform": {
     "\\.ts$": "babel-jest",
-    "\\.spec\\.md$": "./jest/md-spec-transformer.js"
+    "\\.spec\\.md$": "./tests/jest/md-spec-transformer.js"
   },
   "testRegex": ["/__tests__/.*\\.ts$", "\\.spec\\.md$"],
   "moduleFileExtensions": ["js", "ts", "md"],
-  "globalSetup": "./jest/global-setup.js",
-  "globalTeardown": "./jest/global-teardown.js",
-  "setupFilesAfterEnv": ["./jest/obsidian-expect.js"],
-  "testEnvironment": "./jest/obsidian-environment.js",
+  "globalSetup": "./tests/jest/global-setup.js",
+  "globalTeardown": "./tests/jest/global-teardown.js",
+  "setupFilesAfterEnv": ["./tests/jest/obsidian-expect.js"],
+  "testEnvironment": "./tests/jest/obsidian-environment.js",
   "maxConcurrency": 1,
   "maxWorkers": 1
 }
