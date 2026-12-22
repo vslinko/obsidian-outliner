@@ -1,3 +1,5 @@
+import { indentColumns, rebaseIndent } from "../utils/rebaseIndent";
+
 export function cmpPos(a: Position, b: Position) {
   return a.line - b.line || a.ch - b.ch;
 }
@@ -290,6 +292,38 @@ export class List {
 
     for (const child of this.children) {
       child.indentContent(indentPos, indentChars);
+    }
+  }
+
+  rebaseIndent(oldBase: string, newBase: string, tabSize: number) {
+    this.indent = rebaseIndent(this.indent, oldBase, newBase, tabSize);
+    if (this.notesIndent !== null) {
+      const oldNotesIndent = this.notesIndent;
+      this.notesIndent = rebaseIndent(
+        oldNotesIndent,
+        oldBase,
+        newBase,
+        tabSize,
+      );
+      const oldWidth = indentColumns(oldNotesIndent, tabSize);
+      const newWidth = indentColumns(this.notesIndent, tabSize);
+      for (let i = 1; i < this.lines.length; i++) {
+        const extraIndent = this.lines[i].match(/^[ \t]*/)[0];
+        const extraWidth =
+          indentColumns(oldNotesIndent + extraIndent, tabSize) - oldWidth;
+        // A TAB inside a continuation's stored text also changes width when
+        // its common note prefix moves to a different tab-stop column.
+        if (
+          indentColumns(this.notesIndent + extraIndent, tabSize) !==
+          newWidth + extraWidth
+        ) {
+          this.lines[i] =
+            " ".repeat(extraWidth) + this.lines[i].slice(extraIndent.length);
+        }
+      }
+    }
+    for (const child of this.children) {
+      child.rebaseIndent(oldBase, newBase, tabSize);
     }
   }
 

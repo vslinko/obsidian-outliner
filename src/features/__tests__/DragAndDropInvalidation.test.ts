@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Notice } from "obsidian";
 
+import { EditorState } from "@codemirror/state";
+
 import { makeEditor, makeLogger, makeSettings } from "../../__mocks__";
 import { Parser } from "../../services/Parser";
 import { DragAndDrop } from "../DragAndDrop";
@@ -36,6 +38,7 @@ function prepareDrop() {
     },
   };
   const view = {
+    state: EditorState.create({ doc: originalText }),
     dispatch: jest.fn(() => {
       // Ownership and visible DOM must already be released before dispatch.
       expect(feature.state).toBeNull();

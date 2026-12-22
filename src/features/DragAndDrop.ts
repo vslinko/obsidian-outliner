@@ -307,7 +307,7 @@ export class DragAndDrop implements Feature {
       return;
     }
     const pos = editor.offsetToPos(posOffset);
-    const root = this.parser.parse(editor, pos);
+    const root = this.parser.parse(editor, pos, view.state.tabSize);
     if (!root) {
       new Notice(
         "Outliner cannot drag this list structure. Check indented text or code blocks, or move the item with cut and paste.",
@@ -370,12 +370,16 @@ export class DragAndDrop implements Feature {
   }
 
   private applyChanges(state: DragAndDropState) {
-    const { dropVariant, editor, root, list } = state;
+    const { dropVariant, editor, root, list, view } = state;
     if (!dropVariant) {
       return;
     }
 
-    const newRoot = this.parser.parse(editor, root.getContentStart());
+    const newRoot = this.parser.parse(
+      editor,
+      root.getContentStart(),
+      view.state.tabSize,
+    );
     if (!newRoot || !isSameRoots(root, newRoot)) {
       new Notice(
         `The item cannot be moved. The page content changed during the move.`,
@@ -392,6 +396,7 @@ export class DragAndDrop implements Feature {
         dropVariant.placeToMove,
         dropVariant.whereToMove,
         this.obisidian.getDefaultIndentChars(),
+        view.state.tabSize,
       ),
       editor,
     );
