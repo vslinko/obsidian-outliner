@@ -8,17 +8,39 @@ describe("command hotkey fallback, real Obsidian", () => {
     return native.find(target);
   }
 
-  async function pressF6() {
+  async function pressKey(key: string, virtualKey: number) {
     const client = await connection();
     for (const type of ["rawKeyDown", "keyUp"]) {
       await client.send("Input.dispatchKeyEvent", {
         type,
-        key: "F6",
-        code: "F6",
-        windowsVirtualKeyCode: 117,
-        nativeVirtualKeyCode: 117,
+        key,
+        code: key,
+        windowsVirtualKeyCode: virtualKey,
+        nativeVirtualKeyCode: virtualKey,
       });
     }
+  }
+
+  async function pressF6() {
+    await pressKey("F6", 117);
+  }
+
+  async function openMoveUpPalette() {
+    await executeCommandById("command-palette:open");
+    const client = await connection();
+    await client.send("Input.insertText", {
+      text: "Outliner Move list and sublists up",
+    });
+    let choices: string[] = [];
+    for (let attempt = 0; attempt < 40; attempt++) {
+      choices = await client.evaluate(
+        "Array.from(document.querySelectorAll('.suggestion-item')).map(el => el.textContent)",
+      );
+      if (choices.length === 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(choices).toHaveLength(1);
+    expect(choices[0]).toContain("Move list and sublists up");
   }
 
   async function install(window: "main" | "popout") {
@@ -122,6 +144,40 @@ describe("command hotkey fallback, real Obsidian", () => {
     await pressF6();
     expect(await calls()).toBe(1);
     expect((await getCurrentState()).value).toBe("fallback Plain text");
+  });
+
+  test.each(["main", "popout"] as const)(
+    "Enter in the command palette does not edit ordinary text in %s",
+    async (window) => {
+      await install(window);
+      await applyState("aaa\nb|bb\nccc");
+      await openMoveUpPalette();
+      await pressKey("Enter", 13);
+      expect(await getCurrentState()).toEqual(
+        await parseState("aaa\nb|bb\nccc"),
+      );
+      expect(await calls()).toBe(0);
+    },
+  );
+
+  test("mouse confirmation in the palette does not edit ordinary text", async () => {
+    await install("main");
+    await openMoveUpPalette();
+    const client = await connection();
+    await client.evaluate("document.querySelector('.suggestion-item').click()");
+    expect(await getCurrentState()).toEqual(await parseState("Plain |text"));
+    expect(await calls()).toBe(0);
+  });
+
+  test("Enter in the palette still performs an applicable list command", async () => {
+    await install("main");
+    await applyState("- first\n- sec|ond");
+    await openMoveUpPalette();
+    await pressKey("Enter", 13);
+    expect(await getCurrentState()).toEqual(
+      await parseState("- sec|ond\n- first"),
+    );
+    expect(await calls()).toBe(0);
   });
 
   test("the current search scope still forwards an unhandled hotkey", async () => {

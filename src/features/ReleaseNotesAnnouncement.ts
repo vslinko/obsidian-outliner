@@ -1,10 +1,12 @@
-import { MarkdownRenderer, Modal, Plugin } from "obsidian";
+import { Component, MarkdownRenderer, Modal, Plugin } from "obsidian";
 
 import { Feature } from "./Feature";
 
 import { Settings } from "../services/Settings";
 
 class ReleaseNotesModal extends Modal {
+  private component = new Component();
+
   constructor(
     private plugin: Plugin,
     private title: string,
@@ -15,6 +17,7 @@ class ReleaseNotesModal extends Modal {
   }
 
   onOpen() {
+    this.component.load();
     this.titleEl.setText(this.title);
 
     MarkdownRenderer.render(
@@ -22,13 +25,14 @@ class ReleaseNotesModal extends Modal {
       this.content,
       this.contentEl,
       "",
-      this.plugin,
+      this.component,
     ).catch((error: unknown) => {
       console.error("Failed to render release notes", error);
     });
   }
 
   onClose() {
+    this.component.unload();
     this.cb();
   }
 }

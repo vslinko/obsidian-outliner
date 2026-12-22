@@ -146,7 +146,7 @@ export class MyEditor {
     return res;
   }
 
-  isEventFromEditor(event: KeyboardEvent): boolean {
+  isEventFromEditor(event: Event): boolean {
     const content = this.view.contentDOM;
     const target = event.target as Node | null;
     // Obsidian relays pop-out events through the main window, preserving the

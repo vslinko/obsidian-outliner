@@ -42,5 +42,13 @@ describe("release notes Markdown rendering, real Obsidian", () => {
     expect(rendered.title).toMatch(/^Welcome to Obsidian Outliner /);
     expect(rendered.heading).toBe("4.7.0");
     expect(rendered.issueLink).toBe("issue");
+    const cleanupCalls = await client.evaluate(`(async () => {
+      const feature = window.outlinerReleaseNotesFixture;
+      let calls = 0;
+      feature.modal.component.register(() => calls++);
+      await feature.unload();
+      return calls;
+    })()`);
+    expect(cleanupCalls).toBe(1);
   });
 });
