@@ -1,3 +1,5 @@
+import type { OrderedListRenumbering } from "../services/Settings";
+
 export function cmpPos(a: Position, b: Position) {
   return a.line - b.line || a.ch - b.ch;
 }
@@ -18,6 +20,11 @@ export function isRangesIntersects(
 }
 
 export function recalculateNumericBullets(root: Root) {
+  const mode = root.getOrderedListRenumbering();
+  if (mode === "disabled") {
+    return;
+  }
+
   const selections = root.getSelections();
   const positionsByLine = new Map<number, Position[]>();
   for (const { anchor, head } of selections) {
@@ -53,10 +60,14 @@ export function recalculateNumericBullets(root: Root) {
 
   let line = root.getContentStart().line;
   function visit(parent: Root | List) {
-    let index = 1;
+    let index: number | null =
+      mode === "keep-first-number" ? parent.getOrderedStart() : 1;
 
     for (const child of parent.getChildren()) {
       if (/\d+\./.test(child.getBullet())) {
+        if (index === null) {
+          index = parseInt(/\d+/.exec(child.getBullet())[0], 10);
+        }
         renumber(child, `${index++}.`, line);
       }
 
@@ -93,6 +104,7 @@ export class List {
   private children: List[] = [];
   private notesIndent: string | null = null;
   private lines: string[] = [];
+  private orderedStart: number | null = null;
 
   constructor(
     private root: Root,
@@ -109,6 +121,20 @@ export class List {
 
   getID() {
     return this.id;
+  }
+
+  getOrderedStart(): number | null {
+    return this.orderedStart;
+  }
+
+  captureOrderedStarts() {
+    const first = this.children.find((child) => /\d+\./.test(child.bullet));
+    this.orderedStart = first
+      ? parseInt(/\d+/.exec(first.bullet)[0], 10)
+      : null;
+    for (const child of this.children) {
+      child.captureOrderedStarts();
+    }
   }
 
   getNotesIndent(): string | null {
@@ -391,6 +417,7 @@ export class List {
     clone.id = this.id;
     clone.lines = this.lines.concat();
     clone.notesIndent = this.notesIndent;
+    clone.orderedStart = this.orderedStart;
     for (const child of this.children) {
       clone.addAfterAll(child.clone(newRoot));
     }
@@ -407,8 +434,17 @@ export class Root {
     private start: Position,
     private end: Position,
     selections: Range[],
+    private orderedListRenumbering: OrderedListRenumbering = "start-from-1",
   ) {
     this.replaceSelections(selections);
+  }
+
+  getOrderedListRenumbering() {
+    return this.orderedListRenumbering;
+  }
+
+  getOrderedStart() {
+    return this.rootList.getOrderedStart();
   }
 
   getRootList() {
@@ -565,6 +601,7 @@ export class Root {
       { ...this.start },
       { ...this.end },
       this.getSelections(),
+      this.orderedListRenumbering,
     );
     clone.rootList = this.rootList.clone(clone);
     return clone;

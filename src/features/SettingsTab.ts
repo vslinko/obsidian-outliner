@@ -4,6 +4,7 @@ import { Feature } from "./Feature";
 
 import {
   KeepCursorWithinContent,
+  OrderedListRenumbering,
   Settings,
   VerticalLinesAction,
 } from "../services/Settings";
@@ -184,6 +185,25 @@ class ObsidianOutlinerPluginSettingTab extends PluginSettingTab {
               .setValue(this.settings.dragAndDrop)
               .onChange(async (value) => {
                 this.settings.dragAndDrop = value;
+                await this.settings.save();
+              });
+          });
+        },
+      },
+      {
+        name: "Ordered list renumbering",
+        desc: "Choose how Outliner renumbers ordered lists when items are added, moved or indented.",
+        render: (setting) => {
+          setting.addDropdown((dropdown) => {
+            dropdown
+              .addOptions({
+                "start-from-1": "Always start from 1",
+                "keep-first-number": "Start from the first item's number",
+                disabled: "Don't renumber automatically",
+              })
+              .setValue(this.settings.orderedListRenumbering)
+              .onChange(async (value: OrderedListRenumbering) => {
+                this.settings.orderedListRenumbering = value;
                 await this.settings.save();
               });
           });

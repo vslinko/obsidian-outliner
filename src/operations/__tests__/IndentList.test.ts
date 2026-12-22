@@ -186,6 +186,44 @@ describe("IndentList operation", () => {
     expect(root.getCursor()).toEqual({ line: 1, ch: 10 });
   });
 
+  describe("ordered list renumbering setting", () => {
+    function indent(
+      mode: "start-from-1" | "keep-first-number" | "disabled",
+      text: string,
+      line: number,
+    ) {
+      const root = makeRoot({
+        editor: makeEditor({ text, cursor: { line, ch: 3 } }),
+        settings: Object.assign(makeSettings(), {
+          orderedListRenumbering: mode,
+        }),
+      });
+      new IndentList(root, "  ").perform();
+      return root.print();
+    }
+
+    test("start-from-1 numbers a new sublist from 1", () => {
+      expect(indent("start-from-1", "1. a\n2. b", 1)).toBe("1. a\n  1. b");
+    });
+
+    test("keep-first-number starts a new sublist at 1", () => {
+      expect(indent("keep-first-number", "1. a\n2. b", 1)).toBe("1. a\n  1. b");
+    });
+
+    test("keep-first-number keeps the first number of an existing sublist", () => {
+      expect(indent("keep-first-number", "1. a\n  5. x\n2. b", 2)).toBe(
+        "1. a\n  5. x\n  6. b",
+      );
+    });
+
+    test("disabled leaves the number alone", () => {
+      expect(indent("disabled", "1. a\n2. b", 1)).toBe("1. a\n  2. b");
+      expect(indent("disabled", "1. a\n  5. x\n2. b", 2)).toBe(
+        "1. a\n  5. x\n  2. b",
+      );
+    });
+  });
+
   test("should keep the cursor in place when the number gets shorter", () => {
     const items = Array.from(
       { length: 10 },

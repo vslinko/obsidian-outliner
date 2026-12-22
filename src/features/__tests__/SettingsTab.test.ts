@@ -25,6 +25,7 @@ const settingNames = [
   "Draw vertical indentation lines",
   "Vertical indentation line click action",
   "Drag-and-Drop",
+  "Ordered list renumbering",
   "Debug mode",
 ];
 
@@ -41,6 +42,7 @@ async function setup(stickCursor: boolean | "bullet-only" = true) {
       betterTab: true,
       selectAll: true,
       expandSelection: false,
+      orderedListRenumbering: "start-from-1",
       listLines: false,
       listLineAction: "toggle-folding",
       dnd: true,
@@ -139,7 +141,8 @@ describe("SettingsTab definitions", () => {
     [8, "listLines", true],
     [9, "listLineAction", "zoom-in"],
     [10, "dnd", false],
-    [11, "debug", true],
+    [11, "orderedListRenumbering", "disabled"],
+    [12, "debug", true],
   ] as const)(
     "persists setting %s using the existing storage key",
     async (index, key, value) => {

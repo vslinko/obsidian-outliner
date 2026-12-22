@@ -192,6 +192,18 @@ export class CreateNewItem implements Operation {
 
     list.replaceLines(oldLines);
 
+    if (/^\d+\./.test(newList.getBullet())) {
+      if (onChildLevel && !hasChildren) {
+        newList.replateBullet("1.");
+      } else if (root.getOrderedListRenumbering() === "disabled") {
+        const prev = newList.getParent().getPrevSiblingOf(newList);
+        const prevNumber = prev && /^(\d+)\./.exec(prev.getBullet());
+        if (prevNumber) {
+          newList.replateBullet(`${parseInt(prevNumber[1], 10) + 1}.`);
+        }
+      }
+    }
+
     // Extra spaces/tabs count as content characters: only offset zero keeps
     // typing above; an offset cursor stays at its original position below.
     const keepCursorOnOriginal = insertBefore && !atContentStart;
