@@ -18,6 +18,7 @@ export class MoveListToDifferentPosition implements Operation {
     private placeToMove: List,
     private whereToMove: "before" | "after" | "inside",
     private defaultIndentChars: string,
+    private tabSize: number,
   ) {}
 
   shouldStopPropagation() {
@@ -63,9 +64,17 @@ export class MoveListToDifferentPosition implements Operation {
     const cursorList = this.root.getListUnderLine(cursor.line);
     const cursorListStart = cursorList.getFirstLineContentStart();
     const lineDiff = cursor.line - cursorListStart.line;
-    const chDiff = cursor.ch - cursorListStart.ch;
+    const lineStartCh = this.getLineContentStart(cursorList, lineDiff);
+    const chDiff = cursor.ch - lineStartCh;
 
     return { cursorList, lineDiff, chDiff };
+  }
+
+  private getLineContentStart(list: List, lineDiff: number) {
+    const line = list.getLinesInfo()[lineDiff];
+    return (
+      line.from.ch + (lineDiff === 0 ? 0 : line.text.match(/^[ \t]*/)[0].length)
+    );
   }
 
   private moveList() {
@@ -96,8 +105,7 @@ export class MoveListToDifferentPosition implements Operation {
       this.whereToMove === "inside"
         ? this.placeToMove.getFirstLineIndent() + this.defaultIndentChars
         : this.placeToMove.getFirstLineIndent();
-    this.listToMove.unindentContent(0, oldIndent.length);
-    this.listToMove.indentContent(0, newIndent);
+    this.listToMove.rebaseIndent(oldIndent, newIndent, this.tabSize);
   }
 
   private restoreCursor(cursorAnchor: CursorAnchor) {
@@ -107,7 +115,13 @@ export class MoveListToDifferentPosition implements Operation {
 
       this.root.replaceCursor({
         line: cursorListStart.line + cursorAnchor.lineDiff,
-        ch: cursorListStart.ch + cursorAnchor.chDiff,
+        ch: Math.max(
+          0,
+          this.getLineContentStart(
+            cursorAnchor.cursorList,
+            cursorAnchor.lineDiff,
+          ) + cursorAnchor.chDiff,
+        ),
       });
     } else {
       // When you move a list, the screen scrolls to the cursor.

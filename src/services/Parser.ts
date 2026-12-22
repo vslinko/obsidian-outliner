@@ -3,6 +3,7 @@ import { Settings } from "./Settings";
 
 import { List, Root } from "../root";
 import { checkboxRe } from "../utils/checkboxRe";
+import { indentColumns } from "../utils/rebaseIndent";
 
 const bulletSignRe = `(?:[-*+]|\\d+\\.)`;
 const optionalCheckboxRe = `(?:${checkboxRe})?`;
@@ -67,8 +68,20 @@ export class Parser {
     return lists;
   }
 
-  parse(editor: Reader, cursor = editor.getCursor()): Root | null {
-    return this.parseWithLimits(editor, cursor.line, 0, editor.lastLine());
+  parse(
+    editor: Reader,
+    cursor = editor.getCursor(),
+    // DnD can rebase independent note prefixes by columns. Other operations
+    // still require literal prefixes for their character-based indent edits.
+    noteTabSize?: number,
+  ): Root | null {
+    return this.parseWithLimits(
+      editor,
+      cursor.line,
+      0,
+      editor.lastLine(),
+      noteTabSize,
+    );
   }
 
   private parseWithLimits(
@@ -76,6 +89,7 @@ export class Parser {
     parsingStartLine: number,
     limitFrom: number,
     limitTo: number,
+    noteTabSize?: number,
   ): Root | null {
     const d = this.logger.bind("parseList");
     const error = (msg: string): null => {
@@ -258,9 +272,16 @@ export class Parser {
           );
         }
 
-        const indentToCheck = currentList.getNotesIndent() || currentIndent;
+        const notesIndent = currentList.getNotesIndent();
+        const indentToCheck = notesIndent || currentIndent;
+        const lineIndent = line.match(/^[ \t]+/)[0];
+        const independentNote =
+          noteTabSize !== undefined &&
+          notesIndent === null &&
+          indentColumns(lineIndent, noteTabSize) >
+            indentColumns(currentIndent, noteTabSize);
 
-        if (line.indexOf(indentToCheck) !== 0) {
+        if (!line.startsWith(indentToCheck) && !independentNote) {
           const expected = indentToCheck.replace(/ /g, "S").replace(/\t/g, "T");
           const got = line
             .match(/^[ \t]*/)[0]
@@ -275,7 +296,10 @@ export class Parser {
         if (!currentList.getNotesIndent()) {
           const matches = line.match(/^[ \t]+/);
 
-          if (!matches || matches[0].length <= currentIndent.length) {
+          if (
+            !matches ||
+            (matches[0].length <= currentIndent.length && !independentNote)
+          ) {
             // Skipping a line would desynchronize the model and editor ranges.
             return error(
               `Unable to parse list: expected some indent, got no indent`,
