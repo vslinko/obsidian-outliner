@@ -111,6 +111,10 @@ async function prepareLines(
       const { ch } = editor.offsetToPos(offset);
       return { left: 100 + ch * 8, right: 100 + ch * 8 };
     }),
+    domAtPos: jest.fn((): any => ({
+      node: { parentElement: null },
+      offset: 0,
+    })),
     lineBlockAt: (offset: number) => {
       const { line } = editor.offsetToPos(offset);
       return { top: line * 20, bottom: (line + 1) * 20 };
@@ -483,6 +487,54 @@ describe("vertical lines tolerate unavailable coordinates (#601)", () => {
     ).toBe(true);
     await test.destroy();
   });
+
+  test.each([
+    ["both ancestors", 2, "        - leaf"],
+    ["both ancestors of a continuation", 2, "      continuation"],
+    ["only the root", 1, "      continuation"],
+  ])(
+    "keeps the width of padded indent units with %s offscreen (#668)",
+    async (_, firstVisibleLine, lastLine) => {
+      const test = await prepareLines(
+        true,
+        undefined,
+        "- first\n    - nested\n" + lastLine,
+      );
+      let visibleFrom = 0;
+      // Each unit has four 4px spaces in a 36px box. The side before a unit
+      // boundary is the last space's edge, not the edge of the box.
+      test.view.coordsAtPos.mockImplementation(
+        (offset: number, side?: number) => {
+          if (offset < visibleFrom) {
+            return null;
+          }
+          const { ch } = test.editor.offsetToPos(offset);
+          const x = 100 + (ch / 4) * 36 - (side === -1 && ch > 0 ? 20 : 0);
+          return { left: x, right: x };
+        },
+      );
+      test.view.domAtPos.mockReturnValue({
+        node: {
+          textContent: "    ",
+          parentElement: {
+            closest: () => ({ getBoundingClientRect: () => ({ right: 136 }) }),
+          },
+        },
+        offset: 4,
+      });
+      jest.advanceTimersByTime(0);
+      const lefts = () =>
+        test.visibleLines().map((line: any) => line.style.left);
+      expect(lefts()).toEqual(["0px", "36px"]);
+
+      visibleFrom = test.offsets[firstVisibleLine];
+      test.view.viewport.from = visibleFrom;
+      test.view.visibleRanges[0].from = visibleFrom;
+      test.redraw({ viewportChanged: true });
+      expect(lefts()).toEqual(["0px", "36px"]);
+      await test.destroy();
+    },
+  );
 
   test("all null coordinates leave no visible lines and a later update restores them", async () => {
     const test = await prepareLines();

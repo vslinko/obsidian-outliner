@@ -170,7 +170,15 @@ class VerticalLinesPluginValue implements PluginValue {
         const origin = this.view.coordsAtPos(originOffset, -1);
         const edge = this.view.coordsAtPos(edgeOffset, -1);
         if (origin && edge) {
-          return edge.right - origin.left;
+          // Obsidian can pad an indent unit beyond its last space. When the
+          // indent ends with such a unit, measure the unit's box instead.
+          const { node, offset } = this.view.domAtPos(edgeOffset, -1);
+          const unit = node.parentElement?.closest(".cm-indent");
+          const right =
+            unit && offset === node.textContent.length
+              ? unit.getBoundingClientRect().right
+              : edge.right;
+          return right - origin.left;
         }
       }
     }

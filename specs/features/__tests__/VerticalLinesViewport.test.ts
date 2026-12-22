@@ -3,6 +3,7 @@ import NativeInput from "../../../jest/native-input";
 const variants = [
   "spaces",
   "tabs",
+  "tab-size-4",
   "retained-root",
   "retained-nested",
   "wrapped-gap",
@@ -16,7 +17,8 @@ test.each(
   "keeps visible indentation guides aligned after scrolling (%s, Live Preview=%s)",
   async (variant, livePreview) => {
     const native = new NativeInput();
-    const indent = variant === "tabs" ? "\t" : "  ";
+    const indent =
+      variant === "tabs" ? "\t" : variant === "tab-size-4" ? "    " : "  ";
     const lines = ["- parent|", indent + "- nested"];
     if (variant === "wrapped-gap") {
       lines.push(indent.repeat(2) + "- " + "word ".repeat(18000));
@@ -36,6 +38,8 @@ test.each(
         await executeCommandById("editor:toggle-source");
       }
 
+      // The harness defaults to a tab size of 2; this fixture sets it to 4.
+      if (variant === "tab-size-4") await native.run({ action: "editorSetup" });
       const connection = await native.find("main");
       const { result, exceptionDetails } = await connection.send(
         "Runtime.evaluate",
@@ -92,7 +96,7 @@ test.each(
               const line = view.state.doc.line(n);
               const marker = view.coordsAtPos(line.from + indent.length * 2, 1);
               const origin = view.coordsAtPos(line.from, -1);
-              const nested = view.coordsAtPos(line.from + indent.length, -1);
+              const nested = view.coordsAtPos(line.from + indent.length, 1);
               if (marker && origin && nested && marker.top >= scroller.top && marker.bottom <= scroller.bottom) {
                 samples.push({ y: (marker.top + marker.bottom) / 2, anchors: [origin.left, nested.right] });
               }
@@ -150,6 +154,7 @@ test.each(
         lines.join("\n").replace("|", ""),
       );
     } finally {
+      await native.run({ action: "editorRestore" });
       native.close();
       await applyState("- |cleanup");
       const target = await getNativeListTarget({ line: 0, kind: "bullet" });
