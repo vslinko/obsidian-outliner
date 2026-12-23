@@ -104,7 +104,7 @@ describe("command registration and modal async boundaries", () => {
     Reflect.deleteProperty(globalThis, "PLUGIN_VERSION");
   });
 
-  test("retains command IDs, callbacks and original default hotkeys", async () => {
+  test("retains movement and folding hotkeys without assigning indent, outdent or system info hotkeys", async () => {
     const { plugin, addCommand, settings } = setup();
     await new ListsFoldingCommands(plugin, {} as ObsidianSettings).load();
     await new ListsMovementCommands(
@@ -123,15 +123,15 @@ describe("command registration and modal async boundaries", () => {
       "outdent-list",
       "system-info",
     ]);
-    expect(commands.map(({ hotkeys }) => hotkeys)).toEqual([
+    expect(commands.slice(0, 4).map(({ hotkeys }) => hotkeys)).toEqual([
       [{ modifiers: ["Mod"], key: "ArrowUp" }],
       [{ modifiers: ["Mod"], key: "ArrowDown" }],
       [{ modifiers: ["Mod", "Shift"], key: "ArrowUp" }],
       [{ modifiers: ["Mod", "Shift"], key: "ArrowDown" }],
-      [],
-      [],
-      [{ modifiers: ["Mod", "Shift", "Alt"], key: "I" }],
     ]);
+    for (const command of commands.slice(4)) {
+      expect(command).not.toHaveProperty("hotkeys");
+    }
     for (const command of commands) {
       expect(command.editorCallback || command.callback).toEqual(
         expect.any(Function),
