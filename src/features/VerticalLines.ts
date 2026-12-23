@@ -170,7 +170,15 @@ class VerticalLinesPluginValue implements PluginValue {
         const origin = this.view.coordsAtPos(originOffset, -1);
         const edge = this.view.coordsAtPos(edgeOffset, -1);
         if (origin && edge) {
-          return edge.right - origin.left;
+          // Obsidian can pad an indent unit beyond its last space. When the
+          // indent ends with such a unit, measure the unit's box instead.
+          const { node, offset } = this.view.domAtPos(edgeOffset, -1);
+          const unit = node.parentElement?.closest(".cm-indent");
+          const right =
+            unit && offset === node.textContent.length
+              ? unit.getBoundingClientRect().right
+              : edge.right;
+          return right - origin.left;
         }
       }
     }
@@ -216,7 +224,16 @@ class VerticalLinesPluginValue implements PluginValue {
     }
 
     const coords = this.view.coordsAtPos(fromOffset, 1);
-    if (!coords && fromOffset >= visibleFrom) {
+    // A selected ancestor can be retained in a separate rendered range, with
+    // an unrendered gap before the viewport. Only reject missing coordinates
+    // inside a rendered range; ancestors in a gap can use visible children.
+    if (
+      !coords &&
+      fromOffset >= visibleFrom &&
+      this.view.visibleRanges.some(
+        ({ from, to }) => fromOffset >= from && fromOffset <= to,
+      )
+    ) {
       return;
     }
 

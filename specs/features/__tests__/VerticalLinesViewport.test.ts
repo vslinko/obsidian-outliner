@@ -3,6 +3,7 @@ import NativeInput from "../../../tests/jest/native-input";
 const variants = [
   "spaces",
   "tabs",
+  "tab-size-4",
   "retained-root",
   "retained-nested",
   "wrapped-gap",
@@ -16,10 +17,13 @@ test.each(
   "keeps visible indentation guides aligned after scrolling (%s, Live Preview=%s)",
   async (variant, livePreview) => {
     const native = new NativeInput();
-    const indent = variant === "tabs" ? "\t" : "  ";
+    const indent =
+      variant === "tabs" ? "\t" : variant === "tab-size-4" ? "    " : "  ";
     const lines = ["- parent|", indent + "- nested"];
     if (variant === "wrapped-gap") {
-      lines.push(indent.repeat(2) + "- " + "word ".repeat(18000));
+      // An indented code continuation isolates line-gap virtualization from
+      // Obsidian's native hanging-indent measurements of hidden list prefixes.
+      lines.push(indent.repeat(2), indent.repeat(4) + "word ".repeat(18000));
     }
     lines.push(
       ...Array.from(
@@ -36,6 +40,8 @@ test.each(
         await executeCommandById("editor:toggle-source");
       }
 
+      // The harness defaults to a tab size of 2; this fixture sets it to 4.
+      if (variant === "tab-size-4") await native.run({ action: "editorSetup" });
       const connection = await native.find("main");
       const { result, exceptionDetails } = await connection.send(
         "Runtime.evaluate",
@@ -69,7 +75,7 @@ test.each(
             const before = guides();
             const caret = variant === "retained-root" ? 0
               : variant === "retained-nested" ? 1
-              : variant === "wrapped-gap" ? 3 : 299;
+              : variant === "wrapped-gap" ? 4 : 299;
             editor.setCursor({ line: caret, ch: 0 });
             // Let the selection's scroll-into-view settle before scrolling away.
             await waitForLayout();
@@ -77,7 +83,7 @@ test.each(
               // CodeMirror's height estimate for an unrendered long line can
               // change during layout. Use the editor's scrolling contract to
               // keep the first short child visible instead of a pixel estimate.
-              editor.scrollIntoView({ from: { line: 3, ch: 0 }, to: { line: 3, ch: 0 } }, true);
+              editor.scrollIntoView({ from: { line: 4, ch: 0 }, to: { line: 4, ch: 0 } }, true);
             } else {
               view.scrollDOM.scrollTop = 6000;
             }
@@ -85,14 +91,14 @@ test.each(
 
             const scroller = view.scrollDOM.getBoundingClientRect();
             const samples = [];
-            const firstChild = variant === "wrapped-gap" ? 4 : 3;
+            const firstChild = variant === "wrapped-gap" ? 5 : 3;
             const first = Math.max(firstChild, view.state.doc.lineAt(view.viewport.from).number);
             const last = view.state.doc.lineAt(view.viewport.to).number;
             for (let n = first; n <= last && samples.length < 3; n++) {
               const line = view.state.doc.line(n);
               const marker = view.coordsAtPos(line.from + indent.length * 2, 1);
               const origin = view.coordsAtPos(line.from, -1);
-              const nested = view.coordsAtPos(line.from + indent.length, -1);
+              const nested = view.coordsAtPos(line.from + indent.length, 1);
               if (marker && origin && nested && marker.top >= scroller.top && marker.bottom <= scroller.bottom) {
                 samples.push({ y: (marker.top + marker.bottom) / 2, anchors: [origin.left, nested.right] });
               }
@@ -115,7 +121,13 @@ test.each(
 
       if (exceptionDetails) throw new Error(JSON.stringify(exceptionDetails));
       const geometry = result.value;
-      if (geometry.after.length !== 2 || geometry.samples.length !== 3) {
+      if (
+        geometry.after.length !== 2 ||
+        geometry.samples.length !== 3 ||
+        (variant === "wrapped-gap" &&
+          livePreview &&
+          geometry.firstVisibleCh <= indent.length * 4)
+      ) {
         console.error("Indentation guide geometry", JSON.stringify(geometry));
       }
       expect(geometry.viewportFrom).toBeGreaterThan(0);
@@ -124,7 +136,7 @@ test.each(
         variant === "retained-nested",
       ]);
       if (variant === "wrapped-gap" && livePreview) {
-        expect(geometry.firstVisibleCh).toBeGreaterThan(indent.length * 2);
+        expect(geometry.firstVisibleCh).toBeGreaterThan(indent.length * 4);
       }
       expect(geometry.before).toHaveLength(2);
       expect(geometry.after).toHaveLength(2);
@@ -150,6 +162,7 @@ test.each(
         lines.join("\n").replace("|", ""),
       );
     } finally {
+      await native.run({ action: "editorRestore" });
       native.close();
       await applyState("- |cleanup");
       const target = await getNativeListTarget({ line: 0, kind: "bullet" });
