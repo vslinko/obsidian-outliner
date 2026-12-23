@@ -25,7 +25,8 @@ export default tseslint.config(
       "obsidianmd/prefer-window-timers": "error",
       "obsidianmd/prefer-create-el": "error",
       "obsidianmd/no-static-styles-assignment": "error",
-      "obsidianmd/commands/no-default-hotkeys": "error",
+      // Retain existing command hotkeys by project policy.
+      "obsidianmd/commands/no-default-hotkeys": "off",
       "obsidianmd/settings-tab/prefer-setting-definitions": "error",
       "obsidianmd/settings-tab/prefer-update-over-display": "error",
     },

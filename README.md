@@ -34,7 +34,7 @@ Download `main.js`, `manifest.json`, `styles.css` from the [latest release](http
 
 ## How to use
 
-Try to create a deeply structured list and move items with the Outliner commands in the command palette. No default hotkeys are assigned to plugin commands; you can assign your own in **Settings → Hotkeys**.
+Try to create a deeply structured list and move items by pressing the hotkeys described below.
 
 ## Features
 
@@ -52,14 +52,12 @@ If you liked the styles from the demo above, you can enable them in the plugin s
 
 Move lists with children wherever you want without breaking the structure.
 
-| Command                      | Mobile Quick Action                                                                 |
-|------------------------------|:-----------------------------------------------------------------------------------:|
-| Move list and sublists up     | ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/move-up.png) |
-| Move list and sublists down   | ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/move-down.png) |
-| Indent the list and sublists  | ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/indent.png) |
-| Outdent the list and sublists | ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/outdent.png) |
-
-When **Enhance the Tab key** is enabled, <kbd>Tab</kbd> and <kbd>Shift</kbd><kbd>Tab</kbd> still indent and outdent lists in the editor. This setting is separate from command hotkey assignments.
+| Command                       |       Default hotkey (Windows/Linux)        |             Default hotkey (MacOS)             |                                    Mobile Quick Action                                    |
+|-------------------------------|:-------------------------------------------:|:----------------------------------------------:|:-----------------------------------------------------------------------------------------:|
+| Move list and sublists up     | <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>↑</kbd> | <kbd>Command</kbd><kbd>Shift</kbd><kbd>↑</kbd> |  ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/move-up.png)  |
+| Move list and sublists down   | <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>↓</kbd> | <kbd>Command</kbd><kbd>Shift</kbd><kbd>↓</kbd> | ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/move-down.png) |
+| Indent the list and sublists  |               <kbd>Tab</kbd>                |                 <kbd>Tab</kbd>                 |  ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/indent.png)   |
+| Outdent the list and sublists |       <kbd>Shift</kbd><kbd>Tab</kbd>        |         <kbd>Shift</kbd><kbd>Tab</kbd>         |  ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/outdent.png)  |
 
 | Setting             | Default value |
 |---------------------|:-------------:|
@@ -104,10 +102,10 @@ Make the Enter key behave the same as other outliners:
 
 ### Fold and unfold your lists
 
-| Command         | Mobile Quick Action                                                                 |
-|-----------------|:-----------------------------------------------------------------------------------:|
-| Fold the list   | ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/fold.png) |
-| Unfold the list | ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/unfold.png) |
+| Command         | Default hotkey (Windows/Linux) |     Default hotkey (MacOS)     |                                  Mobile Quick Action                                   |
+|-----------------|:------------------------------:|:------------------------------:|:--------------------------------------------------------------------------------------:|
+| Fold the list   |  <kbd>Ctrl</kbd><kbd>↑</kbd>   | <kbd>Command</kbd><kbd>↑</kbd> |  ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/fold.png)  |
+| Unfold the list |  <kbd>Ctrl</kbd><kbd>↓</kbd>   | <kbd>Command</kbd><kbd>↓</kbd> | ![](https://raw.githubusercontent.com/vslinko/obsidian-outliner/main/icons/unfold.png) |
 
 ### Enhance the <kbd>Ctrl</kbd><kbd>A</kbd> or <kbd>Cmd</kbd><kbd>A</kbd> behavior
 
