@@ -213,3 +213,63 @@ describe("Settings automatic selection expansion preference", () => {
     expect(reloaded.keepCursorWithinContent).toBe("bullet-and-checkbox");
   });
 });
+
+describe("Settings ordered list renumbering preference", () => {
+  test.each([{}, { betterEnter: false, betterTab: false, stickCursor: false }])(
+    "old saved data defaults to start-from-1 without rewriting storage: %j",
+    async (saved) => {
+      const storage = makeStorage(saved);
+      const settings = new Settings(storage);
+      await settings.load();
+      expect(settings.orderedListRenumbering).toBe("start-from-1");
+      expect(settings.getValues()).toMatchObject({
+        ...saved,
+        orderedListRenumbering: "start-from-1",
+      });
+      expect(storage.saveData).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each(["start-from-1", "keep-first-number", "disabled"] as const)(
+    "persists %s and restores it in a new Settings instance",
+    async (mode) => {
+      const storage = makeStorage({ betterEnter: false, betterTab: false });
+      const settings = new Settings(storage);
+      await settings.load();
+      const original = settings.getValues();
+      const onChange = jest.fn();
+      settings.onChange(onChange);
+      settings.orderedListRenumbering = mode;
+      expect(settings.getValues()).toEqual({
+        ...original,
+        orderedListRenumbering: mode,
+      });
+      expect(onChange).toHaveBeenCalledTimes(1);
+      await settings.save();
+      expect(storage.saveData).toHaveBeenCalledWith(
+        expect.objectContaining({ orderedListRenumbering: mode }),
+      );
+      const reloaded = new Settings(storage);
+      await reloaded.load();
+      expect(reloaded.orderedListRenumbering).toBe(mode);
+      expect(reloaded.overrideEnterBehaviour).toBe(false);
+      expect(reloaded.overrideTabBehaviour).toBe(false);
+    },
+  );
+
+  test.each(["keep-first-number", "disabled"] as const)(
+    "reset restores start-from-1 after %s and saves the default",
+    async (mode) => {
+      const storage = makeStorage({ orderedListRenumbering: mode });
+      const settings = new Settings(storage);
+      await settings.load();
+      expect(settings.orderedListRenumbering).toBe(mode);
+      settings.reset();
+      expect(settings.orderedListRenumbering).toBe("start-from-1");
+      await settings.save();
+      const reloaded = new Settings(storage);
+      await reloaded.load();
+      expect(reloaded.orderedListRenumbering).toBe("start-from-1");
+    },
+  );
+});

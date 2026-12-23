@@ -101,7 +101,9 @@ Make the Enter key behave the same as other outliners:
   `keep-first-number` keeps the number of the first item in each list (a new
   sublist created with Enter or Tab starts at 1), and `disabled` never
   renumbers existing items (a new item created with Enter gets the previous
-  number plus one).
+  number plus one). This controls Outliner only: Obsidian's **Smart lists**
+  setting can still renumber items independently. Turn Smart lists off as well
+  if you want to preserve existing numbers in `disabled` mode.
 
 | Setting                  |  Default value  |
 |--------------------------|:---------------:|

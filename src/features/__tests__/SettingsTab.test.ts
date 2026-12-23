@@ -1,6 +1,6 @@
 import { Plugin, PluginSettingTab, Setting, SettingGroup } from "obsidian";
 
-import { Settings } from "../../services/Settings";
+import { OrderedListRenumbering, Settings } from "../../services/Settings";
 import { SettingsTab } from "../SettingsTab";
 
 jest.mock(
@@ -29,7 +29,10 @@ const settingNames = [
   "Debug mode",
 ];
 
-async function setup(stickCursor: boolean | "bullet-only" = true) {
+async function setup(
+  stickCursor: boolean | "bullet-only" = true,
+  orderedListRenumbering: OrderedListRenumbering = "start-from-1",
+) {
   const saveData = jest.fn<Promise<void>, [object]>().mockResolvedValue();
   const settings = new Settings({
     loadData: async () => ({
@@ -42,7 +45,7 @@ async function setup(stickCursor: boolean | "bullet-only" = true) {
       betterTab: true,
       selectAll: true,
       expandSelection: false,
-      orderedListRenumbering: "start-from-1",
+      orderedListRenumbering,
       listLines: false,
       listLineAction: "toggle-folding",
       dnd: true,
@@ -126,6 +129,20 @@ describe("SettingsTab definitions", () => {
         never: "Never",
         "bullet-only": "Stick cursor out of bullets",
         "bullet-and-checkbox": "Stick cursor out of bullets and checkboxes",
+      });
+    },
+  );
+
+  test.each(["start-from-1", "keep-first-number", "disabled"] as const)(
+    "reads the saved renumbering mode %s and offers all three modes",
+    async (mode) => {
+      const { tab } = await setup(true, mode);
+      const control = renderControl(tab, "Ordered list renumbering");
+      expect(control.value).toBe(mode);
+      expect(control.options).toEqual({
+        "start-from-1": "Always start from 1",
+        "keep-first-number": "Start from the first item's number",
+        disabled: "Don't renumber automatically",
       });
     },
   );

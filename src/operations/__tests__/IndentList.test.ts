@@ -191,36 +191,91 @@ describe("IndentList operation", () => {
       mode: "start-from-1" | "keep-first-number" | "disabled",
       text: string,
       line: number,
+      ch = 3,
     ) {
       const root = makeRoot({
-        editor: makeEditor({ text, cursor: { line, ch: 3 } }),
+        editor: makeEditor({ text, cursor: { line, ch } }),
         settings: Object.assign(makeSettings(), {
           orderedListRenumbering: mode,
         }),
       });
       new IndentList(root, "  ").perform();
-      return root.print();
+      return root;
     }
 
     test("start-from-1 numbers a new sublist from 1", () => {
-      expect(indent("start-from-1", "1. a\n2. b", 1)).toBe("1. a\n  1. b");
+      expect(indent("start-from-1", "1. a\n2. b", 1).print()).toBe(
+        "1. a\n  1. b",
+      );
     });
 
     test("keep-first-number starts a new sublist at 1", () => {
-      expect(indent("keep-first-number", "1. a\n2. b", 1)).toBe("1. a\n  1. b");
+      expect(indent("keep-first-number", "1. a\n2. b", 1).print()).toBe(
+        "1. a\n  1. b",
+      );
     });
 
     test("keep-first-number keeps the first number of an existing sublist", () => {
-      expect(indent("keep-first-number", "1. a\n  5. x\n2. b", 2)).toBe(
+      expect(indent("keep-first-number", "1. a\n  5. x\n2. b", 2).print()).toBe(
         "1. a\n  5. x\n  6. b",
       );
     });
 
-    test("disabled leaves the number alone", () => {
-      expect(indent("disabled", "1. a\n2. b", 1)).toBe("1. a\n  2. b");
-      expect(indent("disabled", "1. a\n  5. x\n2. b", 2)).toBe(
+    test.each([10, 100])(
+      "keep-first-number maps positions when %s becomes 1",
+      (number) => {
+        for (const offset of [0, 1, "child".length]) {
+          const root = indent(
+            "keep-first-number",
+            `8. a\n9. b\n${number}. child`,
+            2,
+            `${number}. `.length + offset,
+          );
+          expect(root.print()).toBe("8. a\n9. b\n  1. child");
+          expect(root.getCursor()).toEqual({
+            line: 2,
+            ch: "  1. ".length + offset,
+          });
+        }
+      },
+    );
+
+    test.each([
+      [0, 2],
+      [1, 3],
+      [2, 4],
+      [3, 4],
+      [4, 4],
+    ])("keep-first-number maps marker position %s to %s", (before, after) => {
+      const root = indent(
+        "keep-first-number",
+        "8. a\n9. b\n100. child",
+        2,
+        before,
+      );
+      expect(root.print()).toBe("8. a\n9. b\n  1. child");
+      expect(root.getCursor()).toEqual({ line: 2, ch: after });
+    });
+
+    test("keep-first-number does not shift a note cursor when its item's marker shrinks", () => {
+      const root = indent(
+        "keep-first-number",
+        "8. a\n9. b\n100. child\n    note",
+        3,
+        6,
+      );
+      expect(root.print()).toBe("8. a\n9. b\n  1. child\n      note");
+      expect(root.getCursor()).toEqual({ line: 3, ch: 8 });
+    });
+
+    test("disabled leaves the number and text offset alone", () => {
+      expect(indent("disabled", "1. a\n2. b", 1).print()).toBe("1. a\n  2. b");
+      expect(indent("disabled", "1. a\n  5. x\n2. b", 2).print()).toBe(
         "1. a\n  5. x\n  2. b",
       );
+      const root = indent("disabled", "8. a\n9. b\n100. child", 2, 6);
+      expect(root.print()).toBe("8. a\n9. b\n  100. child");
+      expect(root.getCursor()).toEqual({ line: 2, ch: 8 });
     });
   });
 

@@ -192,7 +192,7 @@ class ObsidianOutlinerPluginSettingTab extends PluginSettingTab {
       },
       {
         name: "Ordered list renumbering",
-        desc: "Choose how Outliner renumbers ordered lists when items are added, moved or indented.",
+        desc: "Choose how Outliner renumbers ordered lists when items are added, moved or indented. This does not disable Obsidian’s own Smart lists behavior.",
         render: (setting) => {
           setting.addDropdown((dropdown) => {
             dropdown

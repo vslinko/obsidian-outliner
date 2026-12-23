@@ -127,6 +127,10 @@ export class List {
     return this.orderedStart;
   }
 
+  setOrderedStart(start: number) {
+    this.orderedStart = start;
+  }
+
   captureOrderedStarts() {
     const first = this.children.find((child) => /\d+\./.test(child.bullet));
     this.orderedStart = first

@@ -77,7 +77,8 @@ export class IndentList implements Operation {
       root.getOrderedListRenumbering() === "keep-first-number" &&
       /^\d+\./.test(list.getBullet())
     ) {
-      list.replateBullet("1.");
+      // Renumber below so the original marker width still maps the cursor.
+      prev.setOrderedStart(1);
     }
     list.indentContent(indentPos, indentChars);
 
