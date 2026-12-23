@@ -262,6 +262,49 @@ describe("vertical lines tolerate unavailable coordinates (#601)", () => {
     },
   );
 
+  test.each([0, 1])(
+    "preserves nested guides with a retained selection on ancestor %i outside the viewport",
+    async (retainedLine) => {
+      const text = "- first\n  - nested\n    - leaf\n    - another leaf";
+      const test = await prepareLines(true, undefined, text);
+      jest.advanceTimersByTime(0);
+      const lefts = () =>
+        test.visibleLines().map((line: any) => line.style.left);
+      expect(lefts()).toEqual(["0px", "16px"]);
+
+      const visibleFrom = test.offsets[2];
+      test.view.viewport.from = visibleFrom;
+      test.view.visibleRanges = [
+        {
+          from: test.offsets[retainedLine],
+          to: test.offsets[retainedLine + 1] - 1,
+        },
+        { from: visibleFrom, to: text.length },
+      ];
+      const measure = test.view.coordsAtPos.getMockImplementation();
+      test.view.coordsAtPos.mockImplementation((offset: number) =>
+        test.view.visibleRanges.some(
+          ({ from, to }) => offset >= from && offset <= to,
+        )
+          ? measure(offset)
+          : null,
+      );
+
+      test.redraw({ viewportChanged: true });
+      expect(lefts()).toEqual(["0px", "16px"]);
+      expect(
+        test
+          .visibleLines()
+          .every((line: any) => !line.style.height.includes("NaN")),
+      ).toBe(true);
+      // Dropping the retained selection range must not move either guide.
+      test.view.visibleRanges.shift();
+      test.redraw({ viewportChanged: true });
+      expect(lefts()).toEqual(["0px", "16px"]);
+      await test.destroy();
+    },
+  );
+
   test.each(["origin", "edge", "both"])(
     "null fallback %s preserves other branches and restores on the next update",
     async (missing) => {

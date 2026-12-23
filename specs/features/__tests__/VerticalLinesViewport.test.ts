@@ -21,7 +21,9 @@ test.each(
       variant === "tabs" ? "\t" : variant === "tab-size-4" ? "    " : "  ";
     const lines = ["- parent|", indent + "- nested"];
     if (variant === "wrapped-gap") {
-      lines.push(indent.repeat(2) + "- " + "word ".repeat(18000));
+      // An indented code continuation isolates line-gap virtualization from
+      // Obsidian's native hanging-indent measurements of hidden list prefixes.
+      lines.push(indent.repeat(2), indent.repeat(4) + "word ".repeat(18000));
     }
     lines.push(
       ...Array.from(
@@ -73,7 +75,7 @@ test.each(
             const before = guides();
             const caret = variant === "retained-root" ? 0
               : variant === "retained-nested" ? 1
-              : variant === "wrapped-gap" ? 3 : 299;
+              : variant === "wrapped-gap" ? 4 : 299;
             editor.setCursor({ line: caret, ch: 0 });
             // Let the selection's scroll-into-view settle before scrolling away.
             await waitForLayout();
@@ -81,7 +83,7 @@ test.each(
               // CodeMirror's height estimate for an unrendered long line can
               // change during layout. Use the editor's scrolling contract to
               // keep the first short child visible instead of a pixel estimate.
-              editor.scrollIntoView({ from: { line: 3, ch: 0 }, to: { line: 3, ch: 0 } }, true);
+              editor.scrollIntoView({ from: { line: 4, ch: 0 }, to: { line: 4, ch: 0 } }, true);
             } else {
               view.scrollDOM.scrollTop = 6000;
             }
@@ -89,7 +91,7 @@ test.each(
 
             const scroller = view.scrollDOM.getBoundingClientRect();
             const samples = [];
-            const firstChild = variant === "wrapped-gap" ? 4 : 3;
+            const firstChild = variant === "wrapped-gap" ? 5 : 3;
             const first = Math.max(firstChild, view.state.doc.lineAt(view.viewport.from).number);
             const last = view.state.doc.lineAt(view.viewport.to).number;
             for (let n = first; n <= last && samples.length < 3; n++) {
@@ -119,7 +121,13 @@ test.each(
 
       if (exceptionDetails) throw new Error(JSON.stringify(exceptionDetails));
       const geometry = result.value;
-      if (geometry.after.length !== 2 || geometry.samples.length !== 3) {
+      if (
+        geometry.after.length !== 2 ||
+        geometry.samples.length !== 3 ||
+        (variant === "wrapped-gap" &&
+          livePreview &&
+          geometry.firstVisibleCh <= indent.length * 4)
+      ) {
         console.error("Indentation guide geometry", JSON.stringify(geometry));
       }
       expect(geometry.viewportFrom).toBeGreaterThan(0);
@@ -128,7 +136,7 @@ test.each(
         variant === "retained-nested",
       ]);
       if (variant === "wrapped-gap" && livePreview) {
-        expect(geometry.firstVisibleCh).toBeGreaterThan(indent.length * 2);
+        expect(geometry.firstVisibleCh).toBeGreaterThan(indent.length * 4);
       }
       expect(geometry.before).toHaveLength(2);
       expect(geometry.after).toHaveLength(2);

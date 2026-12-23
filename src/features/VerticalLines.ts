@@ -224,7 +224,16 @@ class VerticalLinesPluginValue implements PluginValue {
     }
 
     const coords = this.view.coordsAtPos(fromOffset, 1);
-    if (!coords && fromOffset >= visibleFrom) {
+    // A selected ancestor can be retained in a separate rendered range, with
+    // an unrendered gap before the viewport. Only reject missing coordinates
+    // inside a rendered range; ancestors in a gap can use visible children.
+    if (
+      !coords &&
+      fromOffset >= visibleFrom &&
+      this.view.visibleRanges.some(
+        ({ from, to }) => fromOffset >= from && fromOffset <= to,
+      )
+    ) {
       return;
     }
 
