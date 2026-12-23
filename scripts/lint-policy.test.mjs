@@ -33,9 +33,8 @@ const files = [
   "src/features/ReleaseNotesAnnouncement.ts",
   "src/features/SettingsTab.ts",
   "src/root/index.ts",
-  "jest/test-globals.d.ts",
-  "jest/wait-for-ready.js",
-  "jest/bridge-server.js",
+  "tests/jest/test-globals.d.ts",
+  "tests/jest/bridge-server.js",
 ];
 
 // Treat ignored-directive warnings as failures too: restoring a suppression
@@ -112,18 +111,44 @@ test("project policy permits default command hotkeys", async () => {
   assert.deepEqual(result.messages, []);
 });
 
-test("Node harness uses native timers without requiring window or imports", async () => {
+test("Node harness requires explicit exceptions for native timers", async () => {
   const [result] = await eslint.lintText(
     "clearTimeout(setTimeout(() => {}, 0));",
-    { filePath: "jest/wait-for-ready.js" },
+    { filePath: "tests/jest/wait-for-ready.js" },
+  );
+  assert.equal(result.messages.length, 2);
+  assert.ok(
+    result.messages.every(
+      ({ ruleId }) => ruleId === "obsidianmd/prefer-window-timers",
+    ),
+  );
+});
+
+test("Jest startup helper documents its file-level Node timer exception", async () => {
+  const harnessEslint = new ESLint({
+    cwd: fileURLToPath(new URL("../", import.meta.url)),
+  });
+  const [result] = await harnessEslint.lintFiles(
+    "tests/jest/wait-for-ready.js",
   );
   assert.deepEqual(result.messages, []);
+  assert.equal(result.suppressedMessages.length, 2);
+  for (const { ruleId, suppressions } of result.suppressedMessages) {
+    assert.equal(ruleId, "obsidianmd/prefer-window-timers");
+    assert.ok(
+      suppressions.every(
+        ({ kind, justification }) =>
+          kind === "directive" &&
+          justification.includes("Jest startup runs in Node"),
+      ),
+    );
+  }
 });
 
 test("Node harness rejects require imports", async () => {
   const [result] = await eslint.lintText(
     "const { setTimeout } = require('node:timers'); setTimeout(() => {}, 0);",
-    { filePath: "jest/wait-for-ready.js" },
+    { filePath: "tests/jest/wait-for-ready.js" },
   );
   assert.ok(
     result.messages.some(

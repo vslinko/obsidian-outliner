@@ -1,3 +1,8 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Jest setup runs in Node and uses CommonJS. */
+/* eslint-disable obsidianmd/no-nodejs-modules -- Jest setup uses Node APIs to launch the isolated desktop app and prepare its profile and vault. */
+/* eslint-disable obsidianmd/no-global-this -- Jest setup/teardown share state through Node globals, not an Obsidian window. */
+/* eslint-disable obsidianmd/prefer-window-timers -- Jest setup runs in Node without an Obsidian window. */
+
 const cp = require("child_process");
 const fs = require("fs");
 const WebSocket = require("ws");
@@ -43,6 +48,7 @@ function wait(t) {
 }
 
 function runForAWhile({ timeout, fileToCheck }) {
+  // eslint-disable-next-line no-async-promise-executor -- Legacy Node-only Jest startup helper; executor refactoring is outside this lint-only change.
   return new Promise(async (resolve, reject) => {
     const start = Date.now();
     const obsidian = cp.spawn(OBSIDIAN_APP_CMD[0], OBSIDIAN_APP_CMD.slice(1));

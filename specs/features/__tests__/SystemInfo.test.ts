@@ -1,4 +1,4 @@
-import NativeInput from "../../../jest/native-input";
+import NativeInput from "../../../tests/jest/native-input";
 
 test("system information is selected on open and can be copied with the native shortcut", async () => {
   const native = new NativeInput();

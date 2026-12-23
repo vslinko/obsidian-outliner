@@ -1,3 +1,7 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Jest teardown runs in Node and uses CommonJS. */
+/* eslint-disable obsidianmd/no-nodejs-modules -- Jest teardown uses Node APIs to stop the isolated desktop app and restore its profile. */
+/* eslint-disable obsidianmd/no-global-this -- Jest setup/teardown share state through Node globals, not an Obsidian window. */
+
 const cp = require("child_process");
 const fs = require("fs");
 const debug = require("debug")("jest-obsidian");

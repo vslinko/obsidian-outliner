@@ -46,8 +46,8 @@ export function makeLogger(): Logger {
 }
 
 export function makeSettings(): Settings {
-  const settings: Pick<ReturnType<Settings["getValues"]>, "stickCursor"> = {
-    stickCursor: "bullet-and-checkbox",
+  const settings: Pick<Settings, "keepCursorWithinContent"> = {
+    keepCursorWithinContent: "bullet-and-checkbox",
   };
   return settings as unknown as Settings;
 }

@@ -1,4 +1,4 @@
-import NativeInput from "../../../jest/native-input";
+import NativeInput from "../../../tests/jest/native-input";
 
 const variants = [
   "spaces",

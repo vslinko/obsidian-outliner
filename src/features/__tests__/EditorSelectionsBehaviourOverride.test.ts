@@ -6,6 +6,7 @@ import {
   PluginValue,
   ViewPlugin,
   ViewUpdate,
+  keymap,
 } from "@codemirror/view";
 
 import { makeEditor, makeLogger } from "../../__mocks__";
@@ -58,7 +59,7 @@ async function prepare(
     { applyOperation: evaluate } as unknown as OperationPerformer,
   );
   await feature.load();
-  expect(plugin.registerEditorExtension).toHaveBeenCalledTimes(1);
+  expect(plugin.registerEditorExtension).toHaveBeenCalledTimes(2);
   const extension = plugin.registerEditorExtension.mock
     .calls[0][0] as ViewPlugin<PluginValue>;
   const state = EditorState.create({ doc: text, extensions: [extension] });
@@ -102,6 +103,9 @@ async function prepare(
     changeSelection,
     update,
     ownerWindow,
+    arrowDown: EditorState.create({
+      extensions: [plugin.registerEditorExtension.mock.calls[1][0]],
+    }).facet(keymap)[0][0].run!,
     destroy: () => value.destroy(),
   };
 }
@@ -330,6 +334,119 @@ describe("EditorSelectionsBehaviourOverride", () => {
     expect(operationTypes(fixture.evaluate)).toEqual([
       KeepCursorOutsideFoldedLines,
     ]);
+  });
+
+  describe("folded ArrowDown keymap", () => {
+    async function prepareDown(saved: Partial<SavedSettings> = {}) {
+      const fixture = await prepare(
+        { stickCursor: "bullet-and-checkbox", ...saved },
+        undefined,
+        "- first\n    - child\n- next",
+      );
+      fixture.editor.getAllFoldedLines = () => [0];
+      fixture.editor.offsetToPos = (offset: number) => {
+        const line = fixture.state.doc.lineAt(offset);
+        return { line: line.number - 1, ch: offset - line.from };
+      };
+      const view = {
+        state: fixture.state.update({ selection: { anchor: 4 } }).state,
+        composing: false,
+        moveVertically: jest.fn(),
+        dispatch: jest.fn(),
+      };
+      const run = () => fixture.arrowDown(view as unknown as EditorView);
+      return { ...fixture, view, run };
+    }
+
+    test("skips only the hidden endpoint, preserving native goal column and scroll", async () => {
+      const fixture = await prepareDown();
+      const hidden = EditorSelection.cursor(
+        fixture.state.doc.line(2).to,
+        1,
+        undefined,
+        42,
+      );
+      const visible = EditorSelection.cursor(
+        fixture.state.doc.line(3).from + 3,
+        1,
+        undefined,
+        42,
+      );
+      fixture.view.moveVertically
+        .mockReturnValueOnce(hidden)
+        .mockReturnValueOnce(visible);
+      expect(fixture.run()).toBe(true);
+      expect(fixture.view.moveVertically.mock.calls).toEqual([
+        [fixture.view.state.selection.main, true],
+        [hidden, true],
+      ]);
+      expect(fixture.view.dispatch).toHaveBeenCalledWith({
+        selection: EditorSelection.create([visible]),
+        scrollIntoView: true,
+        userEvent: "select",
+      });
+    });
+
+    test.each(["within-parent", "already-outside", "no-following-row"])(
+      "leaves %s to the native command",
+      async (variant) => {
+        const fixture = await prepareDown();
+        const offset =
+          variant === "within-parent"
+            ? 5
+            : variant === "already-outside"
+              ? fixture.state.doc.line(3).from + 2
+              : fixture.state.doc.line(2).to;
+        fixture.view.moveVertically.mockReturnValue(
+          EditorSelection.cursor(offset),
+        );
+        expect(fixture.run()).toBe(false);
+        expect(fixture.view.dispatch).not.toHaveBeenCalled();
+      },
+    );
+
+    test.each(["disabled", "composing", "selection", "multiple-cursors"])(
+      "does not parse or intercept %s",
+      async (variant) => {
+        const fixture = await prepareDown(
+          variant === "disabled" ? { stickCursor: "never" } : {},
+        );
+        if (variant === "composing") fixture.view.composing = true;
+        if (variant === "selection") {
+          fixture.view.state = fixture.view.state.update({
+            selection: { anchor: 2, head: 5 },
+          }).state;
+        }
+        if (variant === "multiple-cursors") {
+          fixture.view.state = EditorState.create({
+            doc: fixture.state.doc,
+            extensions: [EditorState.allowMultipleSelections.of(true)],
+            selection: EditorSelection.create([
+              EditorSelection.cursor(2),
+              EditorSelection.cursor(4),
+            ]),
+          });
+        }
+        expect(fixture.run()).toBe(false);
+        expect(fixture.parse).not.toHaveBeenCalled();
+        expect(fixture.view.moveVertically).not.toHaveBeenCalled();
+        expect(fixture.view.dispatch).not.toHaveBeenCalled();
+      },
+    );
+
+    test.each(["no-editor", "no-list", "unfolded"])(
+      "does not intercept %s",
+      async (variant) => {
+        const fixture = await prepareDown();
+        if (variant === "no-editor")
+          jest.mocked(getEditorFromState).mockReturnValue(null);
+        if (variant === "no-list") fixture.parse.mockReturnValue(null);
+        if (variant === "unfolded") fixture.editor.getAllFoldedLines = () => [];
+        expect(fixture.run()).toBe(false);
+        expect(fixture.view.moveVertically).not.toHaveBeenCalled();
+        expect(fixture.view.dispatch).not.toHaveBeenCalled();
+      },
+    );
   });
 
   test("non-list text parses to null and performs no operations", async () => {
