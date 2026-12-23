@@ -1,4 +1,4 @@
-import { Command, Modal, Plugin } from "obsidian";
+import { Command, Component, Modal, Plugin } from "obsidian";
 
 import { ObsidianSettings } from "../../services/ObsidianSettings";
 import { OperationPerformer } from "../../services/OperationPerformer";
@@ -10,6 +10,8 @@ import { SystemInfo } from "../SystemInfo";
 
 const mockOpen = jest.fn<void, [Modal]>();
 const mockClose = jest.fn();
+const mockComponentLoad = jest.fn<void, [Component]>();
+const mockComponentUnload = jest.fn<void, [Component]>();
 const mockRender = jest.fn<Promise<void>, unknown[]>().mockResolvedValue();
 const mockTextarea = {
   value: "",
@@ -24,6 +26,14 @@ const mockCreateEl = jest.fn(() => mockLabel);
 jest.mock(
   "obsidian",
   () => ({
+    Component: class {
+      load() {
+        mockComponentLoad(this as unknown as Component);
+      }
+      unload() {
+        mockComponentUnload(this as unknown as Component);
+      }
+    },
     Modal: class {
       titleEl = { setText: jest.fn() };
       contentEl = { createEl: mockCreateEl };
@@ -43,7 +53,7 @@ jest.mock(
       }
     },
     MarkdownRenderer: {
-      renderMarkdown: (...args: unknown[]) => mockRender(...args),
+      render: (...args: unknown[]) => mockRender(...args),
     },
     Notice: jest.fn(),
   }),
@@ -160,12 +170,20 @@ describe("command registration and modal async boundaries", () => {
     const { plugin, settings, save } = setup();
     await new ReleaseNotesAnnouncement(plugin, settings).load();
     expect(mockRender).toHaveBeenCalledWith(
+      plugin.app,
       expect.stringContaining("Release notes"),
       expect.anything(),
       "",
-      plugin,
+      expect.any(Component),
+    );
+    const component = mockRender.mock.calls[0][4];
+    expect(component).not.toBe(plugin);
+    expect(mockComponentLoad).toHaveBeenCalledWith(component);
+    expect(mockComponentLoad.mock.invocationCallOrder[0]).toBeLessThan(
+      mockRender.mock.invocationCallOrder[0],
     );
     expect(mockOpen.mock.calls[0][0].onClose()).toBeUndefined();
+    expect(mockComponentUnload).toHaveBeenCalledWith(component);
     await flushPromises();
     expect(settings.previousRelease).toBe("4.12.4");
     expect(save).toHaveBeenCalledTimes(1);
@@ -197,6 +215,10 @@ describe("command registration and modal async boundaries", () => {
     await feature.load();
     await feature.unload();
     expect(mockClose).toHaveBeenCalledTimes(1);
+    expect(mockComponentUnload).toHaveBeenCalledWith(
+      mockRender.mock.calls[0][4],
+    );
+    expect(mockComponentUnload).toHaveBeenCalledTimes(1);
     expect(settings.previousRelease).toBeNull();
     expect(save).not.toHaveBeenCalled();
   });

@@ -6,21 +6,21 @@ import vm from "node:vm";
 import WebSocket, { WebSocketServer } from "ws";
 
 const setupSource = fs.readFileSync(
-  path.resolve(__dirname, "../../jest/global-setup.js"),
+  path.resolve(__dirname, "../../tests/jest/global-setup.js"),
   "utf8",
 );
 const teardownSource = fs.readFileSync(
-  path.resolve(__dirname, "../../jest/global-teardown.js"),
+  path.resolve(__dirname, "../../tests/jest/global-teardown.js"),
   "utf8",
 );
 
 const readySource = fs.readFileSync(
-  path.resolve(__dirname, "../../jest/wait-for-ready.js"),
+  path.resolve(__dirname, "../../tests/jest/wait-for-ready.js"),
   "utf8",
 );
 
 const bridgeServerSource = fs.readFileSync(
-  path.resolve(__dirname, "../../jest/bridge-server.js"),
+  path.resolve(__dirname, "../../tests/jest/bridge-server.js"),
   "utf8",
 );
 

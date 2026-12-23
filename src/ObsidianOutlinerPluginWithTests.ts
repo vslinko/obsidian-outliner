@@ -6,10 +6,12 @@ import {
   DecorationSet,
   EditorView,
   WidgetType,
+  keymap,
 } from "@codemirror/view";
 
 import ObsidianOutlinerPlugin from "./ObsidianOutlinerPlugin";
 import { MyEditor, MyEditorPosition } from "./editor";
+import { ReleaseNotesAnnouncement } from "./features/ReleaseNotesAnnouncement";
 import { Root } from "./root";
 import { Parser } from "./services/Parser";
 import { Settings } from "./services/Settings";
@@ -72,21 +74,21 @@ const TEST_IMAGE_FIXTURE_NAME = "outliner-test-image-embed.png";
 const TEST_IMAGE_FIXTURE_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAHgAAAB4CAIAAAC2BqGFAAABG0lEQVR4nO3QQREAMAjAMPzrmUBcZA8aBb3OCzG/A65oNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhqNNBppNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhqNNBppNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhqNNBppNNJopNFIo5FGI41GGo00Gmk00mik0UijkUYjjUYajTQaaTTSaKTRSKORRiONRhbKMq3r3fpJEQAAAABJRU5ErkJggg==";
 
-const keysMap: { [key: string]: number } = {
-  Backspace: 8,
-  Tab: 9,
-  Enter: 13,
-  Escape: 27,
-  Home: 36,
-  ArrowLeft: 37,
-  ArrowUp: 38,
-  ArrowRight: 39,
-  ArrowDown: 40,
-  Delete: 46,
-  KeyA: 65,
-  KeyO: 79,
-  KeyZ: 90,
-};
+const testKeyCodes = new Set([
+  "Backspace",
+  "Tab",
+  "Enter",
+  "Escape",
+  "Home",
+  "ArrowLeft",
+  "ArrowUp",
+  "ArrowRight",
+  "ArrowDown",
+  "Delete",
+  "KeyA",
+  "KeyO",
+  "KeyZ",
+]);
 
 export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlugin {
   private editor: MyEditor;
@@ -124,62 +126,44 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
   }
 
   simulateKeydown(keys: string) {
-    const e = {
-      type: "keydown",
+    const init: KeyboardEventInit = {
       code: "",
-      keyCode: 0,
       shiftKey: false,
       metaKey: false,
       altKey: false,
       ctrlKey: false,
-      defaultPrevented: false,
-      returnValue: true,
-      cancelBubble: false,
-      key: "",
-      preventDefault: function () {
-        e.defaultPrevented = true;
-        e.returnValue = true;
-      },
-      stopPropagation: function () {
-        e.cancelBubble = true;
-      },
+      bubbles: true,
+      cancelable: true,
     };
 
     for (const key of keys.split("-")) {
       switch (key.toLowerCase()) {
         case "cmd":
-          e.metaKey = true;
+          init.metaKey = true;
           break;
         case "ctrl":
-          e.ctrlKey = true;
+          init.ctrlKey = true;
           break;
         case "alt":
-          e.altKey = true;
+          init.altKey = true;
           break;
         case "shift":
-          e.shiftKey = true;
+          init.shiftKey = true;
           break;
         default:
-          e.code = key;
+          init.code = key;
           break;
       }
     }
 
-    if (e.code in keysMap) {
-      e.keyCode = keysMap[e.code];
+    if (!testKeyCodes.has(init.code)) {
+      throw new Error("Unknown key: " + init.code);
     }
-
-    if (e.keyCode === 0) {
-      throw new Error("Unknown key: " + e.code);
-    }
-
-    if (e.code === "Escape" || e.code === "KeyO") {
-      e.key = this.getKeyName(e.code, e.shiftKey);
-      this.dispatchKeydown(e as KeyboardEvent);
-      return;
-    }
-
-    this.editor.triggerOnKeyDown(e as KeyboardEvent);
+    init.key = this.getKeyName(init.code, init.shiftKey);
+    const view = (this.editor as unknown as TestEditorInternals).view;
+    const win = view.dom.ownerDocument.defaultView as TestWindow;
+    const event = new win.KeyboardEvent("keydown", init);
+    this.editor.triggerOnKeyDown(event);
   }
 
   private getKeyName(code: string, shiftKey: boolean) {
@@ -191,26 +175,41 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     return code;
   }
 
-  private dispatchKeydown(e: KeyboardEvent) {
-    const view = (this.editor as unknown as TestEditorInternals).view;
-    const win = view.dom.ownerDocument.defaultView as TestWindow;
-    const event = new win.KeyboardEvent("keydown", {
-      key: e.key,
-      code: e.code,
-      shiftKey: e.shiftKey,
-      metaKey: e.metaKey,
-      altKey: e.altKey,
-      ctrlKey: e.ctrlKey,
-      bubbles: true,
-      cancelable: true,
-    });
-
-    Object.defineProperty(event, "keyCode", { get: () => e.keyCode });
-    view.contentDOM.dispatchEvent(event);
+  createReleaseNotesFixture() {
+    return new ReleaseNotesAnnouncement(this, this.settings);
   }
 
-  insertText(text: string) {
-    document.execCommand("insertText", false, text);
+  createCommandFallbackFixture() {
+    const view = (this.editor as unknown as TestEditorInternals).view;
+    const compartment = new Compartment();
+    const fixture = { view, compartment, calls: 0 };
+    view.dispatch({
+      effects: StateEffect.appendConfig.of(
+        compartment.of(
+          keymap.of([
+            {
+              key: "F6",
+              run: (view) => {
+                fixture.calls++;
+                view.dispatch({ changes: { from: 0, insert: "fallback " } });
+                return true;
+              },
+            },
+          ]),
+        ),
+      ),
+    });
+    return fixture;
+  }
+
+  getNativeInputTarget(): { window: "main" | "popout" } {
+    const view = (this.editor as unknown as TestEditorInternals).view;
+    const doc = view.dom.ownerDocument;
+    const window = doc === document ? "main" : "popout";
+    doc.documentElement.dataset.outlinerTestWindow = window;
+    doc.defaultView.focus();
+    view.focus();
+    return { window };
   }
 
   async onload() {
@@ -251,18 +250,25 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
     if (!file) {
       file = await this.app.vault.create(filePath, "");
     }
-    for (let i = 0; i < 10; i++) {
-      await this.wait(1000);
-      if (this.app.workspace.activeLeaf) {
-        // TODO: Fix deprecation issue
-        await this.app.workspace.activeLeaf.openFile(file);
-        break;
+    const leaf = this.app.workspace.getLeaf(false);
+    await leaf.openFile(file, { active: true });
+    const deadline = Date.now() + 10000;
+    do {
+      const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
+      if (markdownView?.leaf === leaf && markdownView.file === file) {
+        const view = (
+          markdownView.editor as unknown as TestCodeMirrorEditorInternals
+        )?.cm;
+        if (view?.dom.isConnected) {
+          this.editor = new MyEditor(markdownView.editor);
+          this.getNativeInputTarget();
+          return;
+        }
       }
-    }
-    await this.wait(1000);
-
-    this.editor = new MyEditor(
-      this.app.workspace.getActiveViewOfType(MarkdownView).editor,
+      await this.wait(50);
+    } while (Date.now() < deadline);
+    throw new Error(
+      "Test Markdown editor did not become ready after opening test.md",
     );
   }
 
@@ -282,13 +288,13 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
       >[0];
       replaceFromDropInvalidationEditor: string;
       simulateKeydown: string;
-      insertText: string;
       executeCommandById: string;
       drag: Parameters<ObsidianOutlinerPluginWithTests["drag"]>[0];
       move: Parameters<ObsidianOutlinerPluginWithTests["move"]>[0];
       setSetting: SettingCommand;
       parseState: string | string[];
     } & Record<
+      | "getNativeInputTarget"
       | "openPopoutEditor"
       | "closePopoutEditor"
       | "getDragAndDropSnapshot"
@@ -384,8 +390,8 @@ export default class ObsidianOutlinerPluginWithTests extends ObsidianOutlinerPlu
           case "simulateKeydown":
             this.simulateKeydown(data);
             break;
-          case "insertText":
-            this.insertText(data);
+          case "getNativeInputTarget":
+            result = this.getNativeInputTarget();
             break;
           case "executeCommandById":
             this.executeCommandById(data);

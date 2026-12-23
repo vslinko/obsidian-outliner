@@ -1,4 +1,7 @@
-const http = require("http");
+/* eslint-disable @typescript-eslint/no-require-imports -- Jest's CDP client runs in Node and uses CommonJS. */
+/* eslint-disable obsidianmd/prefer-window-timers -- Jest's CDP client runs in Node without an Obsidian window. */
+
+const http = require("http"); // eslint-disable-line obsidianmd/no-nodejs-modules -- Jest's Node/CommonJS harness discovers isolated desktop CDP targets over HTTP.
 const WebSocket = require("ws");
 
 const TIMEOUT = 5000;
@@ -137,7 +140,7 @@ module.exports = class NativeInput {
       }
     }
     throw new Error(
-      `No CDP Obsidian ${window} document with installed handle fixture (targets=${pages.length})`,
+      `No marked CDP Obsidian ${window} document (targets=${pages.length})`,
     );
   }
 
@@ -200,7 +203,8 @@ module.exports = class NativeInput {
     if (opts.action === "editorSnapshot") {
       return connection.evaluate(`(() => {
         const app = window.ObsidianOutlinerPlugin.app;
-        const editor = app.workspace.activeLeaf.view.editor;
+        const editor = app.workspace.getMostRecentLeaf()?.view.editor;
+        if (!editor) throw new Error("No active Markdown editor for native snapshot");
         return {
           focused: editor.hasFocus(),
           livePreview: !!editor.cm.dom.closest(".is-live-preview"),
@@ -214,6 +218,35 @@ module.exports = class NativeInput {
     }
     if (opts.action === "insertText") {
       await connection.send("Input.insertText", { text: opts.text });
+      return;
+    }
+    if (opts.action === "keydown") {
+      // CDP virtual key codes are protocol fields, not deprecated DOM
+      // KeyboardEvent properties. Chromium constructs the trusted event.
+      const parts = opts.keys.split("-");
+      const code = parts.pop();
+      const modifiers = parts.reduce((value, part) => {
+        const flag = { alt: 1, ctrl: 2, cmd: 4, shift: 8 }[part.toLowerCase()];
+        if (!flag) throw new Error(`Unknown key modifier ${part}`);
+        return value | flag;
+      }, 0);
+      if (code !== "Escape" && code !== "KeyO")
+        throw new Error(`Unsupported native test key ${code}`);
+      const params = {
+        code,
+        key: code === "KeyO" ? (modifiers & 8 ? "O" : "o") : "Escape",
+        modifiers,
+        windowsVirtualKeyCode: code === "KeyO" ? 79 : 27,
+        nativeVirtualKeyCode: code === "KeyO" ? 79 : 27,
+      };
+      await connection.send("Input.dispatchKeyEvent", {
+        type: "rawKeyDown",
+        ...params,
+      });
+      await connection.send("Input.dispatchKeyEvent", {
+        type: "keyUp",
+        ...params,
+      });
       return;
     }
     if (opts.action === "undo") {
@@ -237,6 +270,8 @@ module.exports = class NativeInput {
       shiftTab: "Tab",
       arrowLeft: "ArrowLeft",
       arrowRight: "ArrowRight",
+      arrowDown: "ArrowDown",
+      arrowUp: "ArrowUp",
     }[opts.action];
     if (key) {
       const keyCode = {
@@ -245,6 +280,8 @@ module.exports = class NativeInput {
         Tab: 9,
         ArrowLeft: 37,
         ArrowRight: 39,
+        ArrowDown: 40,
+        ArrowUp: 38,
       }[key];
       const enter = key === "Enter";
       const modifiers = opts.action === "shiftTab" ? 8 : 0;

@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 
-const root = resolve(__dirname, "../..");
-const transformerPath = resolve(root, "jest/md-spec-transformer.js");
+const root = resolve(__dirname, "../../..");
+const transformerPath = resolve(root, "tests/jest/md-spec-transformer.js");
 const transformerSource = readFileSync(transformerPath, "utf8");
 
 function registerTests(source: string, platform: string) {
