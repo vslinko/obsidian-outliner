@@ -1,5 +1,6 @@
 import { makeEditor, makeRoot, makeSettings } from "../../__mocks__";
 import { Position, Range, Root } from "../../root";
+import { Settings } from "../../services/Settings";
 import { SelectAllContent } from "../SelectAllContent";
 
 type Coordinates = [number, number];
@@ -153,8 +154,6 @@ describe("SelectAllContent operation", () => {
       settings: makeSettings(),
     });
 
-    root.getListUnderCursor().getCheckboxLength = () => 4;
-
     const op = new SelectAllContent(root);
     op.perform();
 
@@ -164,6 +163,46 @@ describe("SelectAllContent operation", () => {
     expect(root.getSelection().head.line).toBe(1);
     expect(root.getSelection().head.ch).toBe(29);
   });
+
+  test.each([
+    [{}, "bullet-and-checkbox", 4],
+    [{ stickCursor: "never" }, "never", 0],
+    [{ stickCursor: "bullet-only" }, "bullet-only", 0],
+    [{ stickCursor: "bullet-and-checkbox" }, "bullet-and-checkbox", 4],
+    [{ stickCursor: false }, "never", 0],
+    [{ stickCursor: true }, "bullet-and-checkbox", 4],
+  ] as const)(
+    "uses real parsed checkbox and note coordinates with saved settings %j",
+    async (saved, mode, checkboxLength) => {
+      const settings = new Settings({
+        // Older saved data is partial; Settings.load merges the defaults.
+        loadData: async () => saved as ReturnType<Settings["getValues"]>,
+        saveData: async () => {},
+      });
+      await settings.load();
+      expect(settings.keepCursorWithinContent).toBe(mode);
+
+      for (const cursor of [
+        { line: 0, ch: 8 },
+        { line: 1, ch: 5 },
+      ]) {
+        const root = makeRoot({
+          editor: makeEditor({
+            text: "- [!] Task\n  task note\n- Peer",
+            cursor,
+          }),
+          settings,
+        });
+        const list = root.getListUnderCursor();
+        expect(list.getCheckboxLength()).toBe(checkboxLength);
+        expect(list.getFirstLineContentStartAfterCheckbox()).toEqual({
+          line: 0,
+          ch: 2 + checkboxLength,
+        });
+        expectStep(root, selection([0, 2 + checkboxLength], [1, 11]));
+      }
+    },
+  );
 
   test("should select note lines along with list item", () => {
     const root = makeRoot({
