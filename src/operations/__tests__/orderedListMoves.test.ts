@@ -29,7 +29,7 @@ function drag(
   text: string,
   from: number,
   to: number,
-  where: "before" | "after",
+  where: "before" | "after" | "inside",
 ) {
   const root = setup(mode, text, from);
   new MoveListToDifferentPosition(
@@ -69,6 +69,32 @@ describe("moving ordered list items", () => {
     test("keeps the start of a nested level when its first item moves", () => {
       expect(down("keep-first-number", "1. p\n  4. a\n  5. b", 1)).toBe(
         "1. p\n  4. b\n  5. a",
+      );
+    });
+
+    test("dragging inside an empty level uses the moved item's number", () => {
+      expect(
+        drag(
+          "keep-first-number",
+          "9. source\n10. next\n- target",
+          0,
+          2,
+          "inside",
+        ),
+      ).toBe("9. next\n- target\n  9. source");
+    });
+
+    test("dragging between parents preserves both levels' different starts", () => {
+      expect(
+        drag(
+          "keep-first-number",
+          "- source\n  9. first\n  10. next\n- target\n  4. existing\n  5. tail",
+          1,
+          3,
+          "inside",
+        ),
+      ).toBe(
+        "- source\n  9. next\n- target\n  4. first\n  5. existing\n  6. tail",
       );
     });
   });

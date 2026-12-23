@@ -294,8 +294,6 @@ export class Parser {
       }
     }
 
-    root.getRootList().captureOrderedStarts();
-
     return root;
   }
 

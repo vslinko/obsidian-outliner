@@ -104,7 +104,7 @@ export class List {
   private children: List[] = [];
   private notesIndent: string | null = null;
   private lines: string[] = [];
-  private orderedStart: number | null = null;
+  private orderedStart: number | null | undefined;
 
   constructor(
     private root: Root,
@@ -124,6 +124,12 @@ export class List {
   }
 
   getOrderedStart(): number | null {
+    if (this.orderedStart === undefined) {
+      const first = this.children.find((child) => /\d+\./.test(child.bullet));
+      this.orderedStart = first
+        ? parseInt(/\d+/.exec(first.bullet)[0], 10)
+        : null;
+    }
     return this.orderedStart;
   }
 
@@ -131,13 +137,10 @@ export class List {
     this.orderedStart = start;
   }
 
-  captureOrderedStarts() {
-    const first = this.children.find((child) => /\d+\./.test(child.bullet));
-    this.orderedStart = first
-      ? parseInt(/\d+/.exec(first.bullet)[0], 10)
-      : null;
-    for (const child of this.children) {
-      child.captureOrderedStarts();
+  private preserveOrderedStart() {
+    // Reordering must not change a level's start before its first lazy read.
+    if (this.root.getOrderedListRenumbering() === "keep-first-number") {
+      this.getOrderedStart();
     }
   }
 
@@ -348,6 +351,7 @@ export class List {
   }
 
   addBeforeAll(list: List) {
+    this.preserveOrderedStart();
     this.children.unshift(list);
     list.parent = this;
   }
@@ -358,18 +362,21 @@ export class List {
   }
 
   removeChild(list: List) {
+    this.preserveOrderedStart();
     const i = this.children.indexOf(list);
     this.children.splice(i, 1);
     list.parent = null;
   }
 
   addBefore(before: List, list: List) {
+    this.preserveOrderedStart();
     const i = this.children.indexOf(before);
     this.children.splice(i, 0, list);
     list.parent = this;
   }
 
   addAfter(before: List, list: List) {
+    this.preserveOrderedStart();
     const i = this.children.indexOf(before);
     this.children.splice(i + 1, 0, list);
     list.parent = this;
