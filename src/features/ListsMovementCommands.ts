@@ -50,7 +50,6 @@ export class ListsMovementCommands implements Feature {
       icon: "indent",
       name: "Indent the list and sublists",
       editorCallback: createEditorCallback(this.indentList),
-      hotkeys: [],
     });
 
     this.plugin.addCommand({
@@ -58,7 +57,6 @@ export class ListsMovementCommands implements Feature {
       icon: "outdent",
       name: "Outdent the list and sublists",
       editorCallback: createEditorCallback(this.outdentList),
-      hotkeys: [],
     });
   }
 
