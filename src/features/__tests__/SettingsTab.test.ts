@@ -1,6 +1,6 @@
 import { Plugin, PluginSettingTab, Setting, SettingGroup } from "obsidian";
 
-import { Settings } from "../../services/Settings";
+import { OrderedListRenumbering, Settings } from "../../services/Settings";
 import { SettingsTab } from "../SettingsTab";
 
 jest.mock(
@@ -25,10 +25,14 @@ const settingNames = [
   "Draw vertical indentation lines",
   "Vertical indentation line click action",
   "Drag-and-Drop",
+  "Ordered list renumbering",
   "Debug mode",
 ];
 
-async function setup(stickCursor: boolean | "bullet-only" = true) {
+async function setup(
+  stickCursor: boolean | "bullet-only" = true,
+  orderedListRenumbering: OrderedListRenumbering = "start-from-1",
+) {
   const saveData = jest.fn<Promise<void>, [object]>().mockResolvedValue();
   const settings = new Settings({
     loadData: async () => ({
@@ -41,6 +45,7 @@ async function setup(stickCursor: boolean | "bullet-only" = true) {
       betterTab: true,
       selectAll: true,
       expandSelection: false,
+      orderedListRenumbering,
       listLines: false,
       listLineAction: "toggle-folding",
       dnd: true,
@@ -128,6 +133,20 @@ describe("SettingsTab definitions", () => {
     },
   );
 
+  test.each(["start-from-1", "keep-first-number", "disabled"] as const)(
+    "reads the saved renumbering mode %s and offers all three modes",
+    async (mode) => {
+      const { tab } = await setup(true, mode);
+      const control = renderControl(tab, "Ordered list renumbering");
+      expect(control.value).toBe(mode);
+      expect(control.options).toEqual({
+        "start-from-1": "Always start from 1",
+        "keep-first-number": "Start from the first item's number",
+        disabled: "Don't renumber automatically",
+      });
+    },
+  );
+
   test.each([
     [0, "stickCursor", "never"],
     [1, "betterTab", false],
@@ -139,7 +158,8 @@ describe("SettingsTab definitions", () => {
     [8, "listLines", true],
     [9, "listLineAction", "zoom-in"],
     [10, "dnd", false],
-    [11, "debug", true],
+    [11, "orderedListRenumbering", "disabled"],
+    [12, "debug", true],
   ] as const)(
     "persists setting %s using the existing storage key",
     async (index, key, value) => {

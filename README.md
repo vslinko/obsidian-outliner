@@ -96,9 +96,19 @@ Make the Enter key behave the same as other outliners:
 
 [More info](https://github.com/vslinko/obsidian-outliner/discussions/98#discussioncomment-649514)
 
-| Setting               | Default value |
-|-----------------------|:-------------:|
-| Enhance the Enter key |    `true`     |
+- **Ordered list renumbering** controls how numbered lists are renumbered when
+  you edit them: `start-from-1` (default) numbers every list from 1,
+  `keep-first-number` keeps the number of the first item in each list (a new
+  sublist created with Enter or Tab starts at 1), and `disabled` never
+  renumbers existing items (a new item created with Enter gets the previous
+  number plus one). This controls Outliner only: Obsidian's **Smart lists**
+  setting can still renumber items independently. Turn Smart lists off as well
+  if you want to preserve existing numbers in `disabled` mode.
+
+| Setting                  |  Default value  |
+|--------------------------|:---------------:|
+| Enhance the Enter key    |     `true`      |
+| Ordered list renumbering | `start-from-1`  |
 
 ### Fold and unfold your lists
 

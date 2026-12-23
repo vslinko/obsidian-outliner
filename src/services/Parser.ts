@@ -190,6 +190,7 @@ export class Parser {
         anchor: { line: r.anchor.line, ch: r.anchor.ch },
         head: { line: r.head.line, ch: r.head.ch },
       })),
+      this.settings.orderedListRenumbering,
     );
 
     let currentParent: ParseListList = root.getRootList();

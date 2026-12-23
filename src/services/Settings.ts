@@ -2,6 +2,9 @@ export type VerticalLinesAction = "none" | "zoom-in" | "toggle-folding";
 export type KeepCursorWithinContent =
   "never" | "bullet-only" | "bullet-and-checkbox";
 
+export type OrderedListRenumbering =
+  "start-from-1" | "keep-first-number" | "disabled";
+
 interface SettingsObject {
   styleLists: boolean;
   debug: boolean;
@@ -12,6 +15,7 @@ interface SettingsObject {
   betterTab: boolean;
   selectAll: boolean;
   expandSelection: boolean;
+  orderedListRenumbering: OrderedListRenumbering;
   listLines: boolean;
   listLineAction: VerticalLinesAction;
   dnd: boolean;
@@ -28,6 +32,7 @@ const DEFAULT_SETTINGS: SettingsObject = {
   betterTab: true,
   selectAll: true,
   expandSelection: false,
+  orderedListRenumbering: "start-from-1",
   listLines: false,
   listLineAction: "toggle-folding",
   dnd: true,
@@ -120,6 +125,14 @@ export class Settings {
 
   set betterListsStyles(value: boolean) {
     this.set("styleLists", value);
+  }
+
+  get orderedListRenumbering() {
+    return this.values.orderedListRenumbering;
+  }
+
+  set orderedListRenumbering(value: OrderedListRenumbering) {
+    this.set("orderedListRenumbering", value);
   }
 
   get verticalLines() {

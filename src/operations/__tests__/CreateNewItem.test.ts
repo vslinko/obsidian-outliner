@@ -660,4 +660,79 @@ describe("CreateNewItem checkbox state and cursor placement", () => {
       false,
     );
   });
+
+  describe("ordered list renumbering setting", () => {
+    function enter(
+      text: string,
+      ch: number,
+      orderedListRenumbering?:
+        "start-from-1" | "keep-first-number" | "disabled",
+    ) {
+      const settings = Object.assign(makeSettings(), {
+        orderedListRenumbering,
+      });
+      const root = makeRoot({
+        editor: makeEditor({ text, cursor: { line: 0, ch } }),
+        settings,
+      });
+      new CreateNewItem(root, "  ", getZoomRange).perform();
+      return root;
+    }
+
+    test("start-from-1 renumbers from 1 (default)", () => {
+      expect(enter("7. Item", 7, "start-from-1").print()).toBe("1. Item\n2. ");
+      expect(enter("7. Item", 7).print()).toBe("1. Item\n2. ");
+    });
+
+    test("keep-first-number continues from the first item's number", () => {
+      const root = enter("7. Item", 7, "keep-first-number");
+      expect(root.print()).toBe("7. Item\n8. ");
+      expect(root.getCursor()).toEqual({ line: 1, ch: 3 });
+    });
+
+    test("keep-first-number renumbers following items from the first number", () => {
+      expect(enter("7. one\n9. two\n", 6, "keep-first-number").print()).toBe(
+        "7. one\n8. \n9. two",
+      );
+    });
+
+    test("disabled leaves numbers alone and numbers the new item as previous+1", () => {
+      const root = enter("7. Item", 7, "disabled");
+      expect(root.print()).toBe("7. Item\n8. ");
+      expect(root.getCursor()).toEqual({ line: 1, ch: 3 });
+    });
+
+    test.each(["start-from-1", "keep-first-number", "disabled"] as const)(
+      "%s starts a new child level of a zoomed item at 1",
+      (mode) => {
+        const root = makeRoot({
+          editor: makeEditor({
+            text: "7. Item",
+            cursor: { line: 0, ch: 7 },
+          }),
+          settings: Object.assign(makeSettings(), {
+            orderedListRenumbering: mode,
+          }),
+        });
+        const zoomed = {
+          getZoomRange: () => ({
+            from: { line: 0, ch: 0 },
+            to: { line: 0, ch: 7 },
+          }),
+        };
+        new CreateNewItem(root, "  ", zoomed).perform();
+        const first = mode === "start-from-1" ? "1" : "7";
+        expect(root.print()).toBe(`${first}. Item\n  1. `);
+      },
+    );
+
+    test("disabled does not renumber the following items", () => {
+      expect(enter("7. one\n9. two\n", 6, "disabled").print()).toBe(
+        "7. one\n8. \n9. two",
+      );
+      expect(enter("3. one\n3. two\n", 6, "disabled").print()).toBe(
+        "3. one\n4. \n3. two",
+      );
+    });
+  });
 });

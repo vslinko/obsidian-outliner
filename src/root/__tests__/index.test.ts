@@ -6,7 +6,7 @@ import {
   recalculateNumericBullets,
 } from "..";
 
-import { makeEditor, makeRoot } from "../../__mocks__";
+import { makeEditor, makeRoot, makeSettings } from "../../__mocks__";
 
 function parseRanges(str: string): {
   a: [Position, Position];
@@ -56,6 +56,26 @@ describe("recalculateNumericBullets", () => {
     recalculateNumericBullets(root);
 
     expect(root.print()).toBe("1. one\n\t1. two\n\t2. three\n2. four");
+  });
+
+  test.each([
+    ["start-from-1", "1. one\n2. two\n\t1. a\n\t2. b"],
+    ["keep-first-number", "7. one\n8. two\n\t4. a\n\t5. b"],
+    ["disabled", "7. one\n3. two\n\t4. a\n\t9. b"],
+  ] as const)("renumbers ordered lists in %s mode", (mode, expected) => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: "7. one\n3. two\n\t4. a\n\t9. b",
+        cursor: { line: 0, ch: 0 },
+      }),
+      settings: Object.assign(makeSettings(), {
+        orderedListRenumbering: mode,
+      }),
+    });
+
+    recalculateNumericBullets(root);
+
+    expect(root.print()).toBe(expected);
   });
 
   test.each([

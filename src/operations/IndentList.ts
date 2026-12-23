@@ -67,8 +67,19 @@ export class IndentList implements Operation {
       indentChars = this.defaultIndentChars;
     }
 
+    const startsNewSublist = prev.isEmpty();
+
     parent.removeChild(list);
     prev.addAfterAll(list);
+
+    if (
+      startsNewSublist &&
+      root.getOrderedListRenumbering() === "keep-first-number" &&
+      /^\d+\./.test(list.getBullet())
+    ) {
+      // Renumber below so the original marker width still maps the cursor.
+      prev.setOrderedStart(1);
+    }
     list.indentContent(indentPos, indentChars);
 
     const listStartLineAfter = root.getContentLinesRangeOf(list)[0];
