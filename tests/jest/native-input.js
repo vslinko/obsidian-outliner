@@ -266,6 +266,7 @@ module.exports = class NativeInput {
     const key = {
       escape: "Escape",
       enter: "Enter",
+      shiftEnter: "Enter",
       tab: "Tab",
       shiftTab: "Tab",
       arrowLeft: "ArrowLeft",
@@ -284,7 +285,9 @@ module.exports = class NativeInput {
         ArrowUp: 38,
       }[key];
       const enter = key === "Enter";
-      const modifiers = opts.action === "shiftTab" ? 8 : 0;
+      const modifiers = ["shiftTab", "shiftEnter"].includes(opts.action)
+        ? 8
+        : 0;
       await connection.send("Input.dispatchKeyEvent", {
         type: enter ? "keyDown" : "rawKeyDown",
         key,
