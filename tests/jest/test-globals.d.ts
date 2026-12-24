@@ -196,6 +196,7 @@ declare function nativeInput(opts: {
     | "up"
     | "escape"
     | "enter"
+    | "shiftEnter"
     | "undo"
     | "tab"
     | "shiftTab"

@@ -58,6 +58,44 @@ describe("native browser input protocol", () => {
     },
   );
 
+  test.each([
+    ["enter", 0],
+    ["shiftEnter", 8],
+  ])(
+    "%s sends the Enter text with the correct modifier",
+    async (action, modifiers) => {
+      const { input, find, connection } = fixture();
+      await input.run({ action, window: "main" });
+      expect(find).toHaveBeenCalledWith("main");
+      expect(connection.send.mock.calls).toEqual([
+        [
+          "Input.dispatchKeyEvent",
+          {
+            type: "keyDown",
+            key: "Enter",
+            code: "Enter",
+            modifiers,
+            text: "\r",
+            unmodifiedText: "\r",
+            windowsVirtualKeyCode: 13,
+            nativeVirtualKeyCode: 13,
+          },
+        ],
+        [
+          "Input.dispatchKeyEvent",
+          {
+            type: "keyUp",
+            key: "Enter",
+            code: "Enter",
+            modifiers,
+            windowsVirtualKeyCode: 13,
+            nativeVirtualKeyCode: 13,
+          },
+        ],
+      ]);
+    },
+  );
+
   test("rejects unsupported native keys without sending partial input", async () => {
     const { input, connection } = fixture();
     await expect(
