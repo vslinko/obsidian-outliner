@@ -13,28 +13,13 @@ test("should move cursor to the end of the first line if cursor is inside folded
     settings: makeSettings(),
   });
 
-  // Mock fold state
-  const listUnderCursor = root.getListUnderCursor();
-  listUnderCursor.isFolded = () => true;
-
-  const foldRoot = listUnderCursor;
-  foldRoot.getLinesInfo = () => [
-    {
-      text: "- item 1",
-      from: { line: 0, ch: 0 },
-      to: { line: 0, ch: 7 },
-    },
-  ];
-
-  listUnderCursor.getTopFoldRoot = () => foldRoot;
-
   const op = new KeepCursorOutsideFoldedLines(root);
   op.perform();
 
   expect(op.shouldStopPropagation()).toBe(true);
   expect(op.shouldUpdate()).toBe(true);
-  expect(root.getCursor().line).toBe(0);
-  expect(root.getCursor().ch).toBe(7);
+  // The actual first line is "- item 1" (8 characters).
+  expect(root.getCursor()).toEqual({ line: 0, ch: 8 });
 });
 
 test("should not move cursor if it's not inside folded content", () => {
@@ -48,21 +33,6 @@ test("should not move cursor if it's not inside folded content", () => {
     editor,
     settings: makeSettings(),
   });
-
-  // Mock fold state
-  const listUnderCursor = root.getListUnderCursor();
-  listUnderCursor.isFolded = () => true;
-
-  const foldRoot = listUnderCursor;
-  foldRoot.getLinesInfo = () => [
-    {
-      text: "- item 1",
-      from: { line: 0, ch: 0 },
-      to: { line: 0, ch: 7 },
-    },
-  ];
-
-  listUnderCursor.getTopFoldRoot = () => foldRoot;
 
   const op = new KeepCursorOutsideFoldedLines(root);
   op.perform();
@@ -83,10 +53,6 @@ test("should not do anything if list is not folded", () => {
     editor,
     settings: makeSettings(),
   });
-
-  // Mock fold state
-  const listUnderCursor = root.getListUnderCursor();
-  listUnderCursor.isFolded = () => false;
 
   const op = new KeepCursorOutsideFoldedLines(root);
   op.perform();
