@@ -1,6 +1,7 @@
 import { Operation } from "./Operation";
 
 import { Root, recalculateNumericBullets } from "../root";
+import { getChildIndentChars } from "../utils/getChildIndentChars";
 
 export class IndentList implements Operation {
   private stopPropagation = false;
@@ -64,7 +65,10 @@ export class IndentList implements Operation {
     }
 
     if (indentChars === "") {
-      indentChars = this.defaultIndentChars;
+      indentChars = getChildIndentChars(
+        list.getFirstLineIndent(),
+        this.defaultIndentChars,
+      );
     }
 
     const startsNewSublist = prev.isEmpty();

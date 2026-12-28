@@ -1,6 +1,7 @@
 import { Operation } from "./Operation";
 
 import { List, Root, recalculateNumericBullets } from "../root";
+import { getChildIndentChars } from "../utils/getChildIndentChars";
 
 interface CursorAnchor {
   cursorList: List;
@@ -92,10 +93,12 @@ export class MoveListToDifferentPosition implements Operation {
 
   private changeIndent() {
     const oldIndent = this.listToMove.getFirstLineIndent();
+    const placeIndent = this.placeToMove.getFirstLineIndent();
     const newIndent =
       this.whereToMove === "inside"
-        ? this.placeToMove.getFirstLineIndent() + this.defaultIndentChars
-        : this.placeToMove.getFirstLineIndent();
+        ? placeIndent +
+          getChildIndentChars(placeIndent, this.defaultIndentChars)
+        : placeIndent;
     this.listToMove.unindentContent(0, oldIndent.length);
     this.listToMove.indentContent(0, newIndent);
   }

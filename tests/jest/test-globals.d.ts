@@ -185,6 +185,10 @@ declare function nativeInput(opts: {
   action: "editorSnapshot";
 }): Promise<NativeEditorSnapshot>;
 declare function nativeInput(opts: {
+  action: "editorSetup";
+  useTab?: boolean;
+}): Promise<void>;
+declare function nativeInput(opts: {
   action: "insertText";
   text: string;
   window?: "main" | "popout";
@@ -204,7 +208,6 @@ declare function nativeInput(opts: {
     | "arrowRight"
     | "arrowDown"
     | "arrowUp"
-    | "editorSetup"
     | "editorRestore"
     | "reset";
   window?: "main" | "popout";

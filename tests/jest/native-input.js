@@ -194,7 +194,7 @@ module.exports = class NativeInput {
           ["vimMode", "useTab", "tabSize"].map(
             key => [key, app.vault.getConfig(key)]));
         app.vault.setConfig("vimMode", false);
-        app.vault.setConfig("useTab", false);
+        app.vault.setConfig("useTab", ${opts.useTab === true});
         app.vault.setConfig("tabSize", 4);
         app.workspace.updateOptions();
       })()`);

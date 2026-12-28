@@ -76,6 +76,37 @@ describe("MoveListToDifferentPosition operation", () => {
     expect(root.print()).toBe("- item 1\n  - item 3\n- item 2");
   });
 
+  test.each([
+    ["  ", "      "],
+    ["   ", "       "],
+    ["    ", "        "],
+    ["\t", "\t\t"],
+  ])(
+    "should not put a tab after spaces when moving inside another list (%j)",
+    (indent, childIndent) => {
+      const root = makeRoot({
+        editor: makeEditor({
+          text: `- item 1\n${indent}- item 1.1\n- item 2\n`,
+          cursor: { line: 2, ch: 5 },
+        }),
+        settings: makeSettings(),
+      });
+
+      const op = new MoveListToDifferentPosition(
+        root,
+        root.getListUnderLine(2),
+        root.getListUnderLine(1),
+        "inside",
+        "\t",
+      );
+      op.perform();
+
+      expect(root.print()).toBe(
+        `- item 1\n${indent}- item 1.1\n${childIndent}- item 2`,
+      );
+    },
+  );
+
   test("should adjust indentation correctly when moving a list", () => {
     const root = makeRoot({
       editor: makeEditor({

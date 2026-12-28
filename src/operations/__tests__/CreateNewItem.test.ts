@@ -356,6 +356,28 @@ describe("CreateNewItem operation", () => {
     expect(root.print()).toBe("- zoomed\n  - \n  - child");
   });
 
+  test("should not put a tab after spaces when creating a child of a zoomed list", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: "- parent\n  - zoomed",
+        cursor: { line: 1, ch: 10 },
+      }),
+    });
+
+    const zoomRange = {
+      getZoomRange: () => ({
+        from: { line: 1, ch: 0 },
+        to: { line: 1, ch: 10 },
+      }),
+    };
+
+    const op = new CreateNewItem(root, "\t", zoomRange);
+    op.perform();
+
+    expect(root.print()).toBe("- parent\n  - zoomed\n      - ");
+    expect(root.getCursor()).toEqual({ line: 2, ch: 8 });
+  });
+
   test("should create sibling above (not child) when after=false and item has unfolded children", () => {
     const root = makeRoot({
       editor: makeEditor({
