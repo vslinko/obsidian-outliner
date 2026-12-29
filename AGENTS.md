@@ -62,6 +62,8 @@ Build with `npm run build-with-tests` first. Jest setup prepares a `vault/` in t
 
 **Use an isolated test profile/container, not a personal Obsidian session, for integration tests.** Integration setup stops Obsidian and rewrites its profile/vault configuration. Do not run harness instances concurrently against the same profile or port.
 
+Integration setup also installs the pinned Zoom 1.1.2 companion, disabled by default; only the Zoom regression suite temporarily enables it. Its release assets are SHA-256 verified before use. The first run downloads them to a temporary cache without credentials. For offline containers, set `OUTLINER_ZOOM_FIXTURE_DIR` to a directory containing the pinned `main.js`, `manifest.json`, and `styles.css` (see `tests/jest/zoom-fixture.js` for hashes); missing or modified assets fail setup rather than skipping the scenario.
+
 `SKIP_OBSIDIAN=1` bypasses both Obsidian setup and teardown for unit tests; it does not make integration tests standalone. To run one unit file:
 
 ```bash

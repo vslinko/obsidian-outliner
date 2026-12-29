@@ -170,6 +170,8 @@ async function prepareVault() {
   fs.copyFileSync("manifest.json", `${vaultPluginDir}/manifest.json`);
   debug(`  Copying ${vaultPluginDir}/styles.css`);
   fs.copyFileSync("styles.css", `${vaultPluginDir}/styles.css`);
+
+  await require("./zoom-fixture")(VAULT_DIR);
 }
 
 module.exports = async () => {
@@ -182,8 +184,13 @@ module.exports = async () => {
   cp.spawnSync(KILL_CMD[0], KILL_CMD.slice(1));
   await wait(2000);
 
-  await prepareObsidian();
-  await prepareVault();
+  try {
+    await prepareObsidian();
+    await prepareVault();
+  } catch (error) {
+    require("./global-teardown")();
+    throw error;
+  }
 
   global.wss = new WebSocket.Server(bridgeServerOptions({ port: 8080 }));
 

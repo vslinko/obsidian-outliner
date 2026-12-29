@@ -2,6 +2,7 @@ import { Operation } from "./Operation";
 
 import { List, Position, Root, recalculateNumericBullets } from "../root";
 import { checkboxRe } from "../utils/checkboxRe";
+import { getChildIndentChars } from "../utils/getChildIndentChars";
 import { isEmptyLineOrEmptyCheckbox } from "../utils/isEmptyLineOrEmptyCheckbox";
 
 export interface GetZoomRange {
@@ -117,7 +118,11 @@ export class CreateNewItem implements Operation {
     const indent = onChildLevel
       ? hasChildren
         ? list.getChildren()[0].getFirstLineIndent()
-        : list.getFirstLineIndent() + this.defaultIndentChars
+        : list.getFirstLineIndent() +
+          getChildIndentChars(
+            list.getFirstLineIndent(),
+            this.defaultIndentChars,
+          )
       : list.getFirstLineIndent();
 
     const bullet =

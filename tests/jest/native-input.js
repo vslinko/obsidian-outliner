@@ -108,6 +108,7 @@ module.exports = class NativeInput {
     this.windows = new Map();
     this.held = null;
     this.editorOptions = null;
+    this.zoomOptions = null;
   }
 
   async find(window) {
@@ -179,7 +180,104 @@ module.exports = class NativeInput {
       }
       return;
     }
+    if (opts.action === "zoomRestore") {
+      if (!this.zoomOptions) return;
+      await this.zoomOptions.evaluate(`(async () => {
+        const plugin = window.ObsidianOutlinerPlugin;
+        const app = plugin.app;
+        const saved = plugin.nativeInputZoomOptions;
+        try {
+          try {
+            const editor = app.workspace.getMostRecentLeaf()?.view.editor;
+            if (editor) window.ObsidianZoomPlugin?.zoomOut(editor);
+          } finally {
+            await app.plugins.disablePlugin("obsidian-zoom");
+          }
+          if (window.ObsidianZoomPlugin || app.plugins.plugins["obsidian-zoom"])
+            throw new Error("Zoom companion did not unload");
+        } finally {
+          if (saved) {
+            for (const [key, value] of Object.entries(saved.folds))
+              app.vault.setConfig(key, value);
+            app.workspace.updateOptions();
+            await saved.view.leaf.setViewState({ type: "markdown", state: saved.state });
+            delete plugin.nativeInputZoomOptions;
+          }
+        }
+      })()`);
+      this.zoomOptions = null;
+      return;
+    }
     const connection = await this.find(opts.window || "main");
+    if (opts.action === "zoomSetup") {
+      if (opts.window && opts.window !== "main")
+        throw new Error("Zoom fixture belongs to the main test window");
+      if (this.zoomOptions) throw new Error("Zoom options already saved");
+      // Save the connection before enable, so cleanup also covers partial load.
+      this.zoomOptions = connection;
+      await connection.evaluate(`(async () => {
+        const plugin = window.ObsidianOutlinerPlugin;
+        const app = plugin.app;
+        const view = app.workspace.getMostRecentLeaf().view;
+        plugin.nativeInputZoomOptions = {
+          view, state: view.getState(),
+          folds: Object.fromEntries(["foldHeading", "foldIndent"].map(
+            key => [key, app.vault.getConfig(key)])),
+        };
+        app.vault.setConfig("foldHeading", true);
+        app.vault.setConfig("foldIndent", true);
+        app.workspace.updateOptions();
+        await view.leaf.setViewState({
+          type: "markdown", state: { ...view.getState(), mode: "source", source: false },
+        });
+        const manager = app.plugins;
+        if (manager.plugins["obsidian-zoom"])
+          throw new Error("Zoom companion unexpectedly enabled before test");
+        if (manager.manifests["obsidian-zoom"]?.version !== "1.1.2")
+          throw new Error("Pinned Zoom fixture was not discovered at startup");
+        await manager.enablePlugin("obsidian-zoom");
+        const zoom = window.ObsidianZoomPlugin;
+        if (!zoom || manager.plugins["obsidian-zoom"] !== zoom ||
+            !["getZoomRange", "zoomIn", "zoomOut"].every(key => typeof zoom[key] === "function"))
+          throw new Error("Actual Zoom companion API did not finish loading");
+        view.editor.focus();
+      })()`);
+      return;
+    }
+    if (opts.action === "zoomSnapshot") {
+      // Never change mode/leaf state after zooming: that can clear real Zoom.
+      return connection.evaluate(`(async () => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const app = window.ObsidianOutlinerPlugin.app;
+        const zoom = window.ObsidianZoomPlugin;
+        const editor = app.workspace.getMostRecentLeaf().view.editor;
+        const cm = editor.cm;
+        const cursor = editor.getCursor();
+        const offset = cm.state.doc.line(cursor.line + 1).from + cursor.ch;
+        return {
+          id: zoom.manifest.id, version: zoom.manifest.version,
+          sameInstance: app.plugins.plugins["obsidian-zoom"] === zoom,
+          range: zoom.getZoomRange(editor), cursor,
+          useTab: app.vault.getConfig("useTab"),
+          tabSize: app.vault.getConfig("tabSize"),
+          vimMode: app.vault.getConfig("vimMode"),
+          focused: editor.hasFocus(),
+          livePreview: !!cm.dom.closest(".is-live-preview"),
+          renderedText: cm.contentDOM.innerText,
+          cursorRendered: cm.coordsAtPos(offset) !== null,
+          renderedLines: Array.from(cm.contentDOM.querySelectorAll(".cm-line")).map(el => {
+            const rect = el.getBoundingClientRect();
+            return {
+              line: cm.state.doc.lineAt(cm.posAtDOM(el, 0)).number - 1,
+              text: el.textContent,
+              bullets: el.querySelectorAll(".list-bullet").length,
+              width: rect.width, height: rect.height,
+              inViewport: rect.bottom > 0 && rect.top < innerHeight,
+            };
+          }),
+        };
+      })()`);
+    }
     if (opts.action === "editorSetup") {
       // Fixed test fixture, not a general evaluation/configuration API. Use the
       // test-only bridge rather than exposing Obsidian internals in each suite.
@@ -194,11 +292,35 @@ module.exports = class NativeInput {
           ["vimMode", "useTab", "tabSize"].map(
             key => [key, app.vault.getConfig(key)]));
         app.vault.setConfig("vimMode", false);
-        app.vault.setConfig("useTab", false);
+        app.vault.setConfig("useTab", ${opts.useTab === true});
         app.vault.setConfig("tabSize", 4);
         app.workspace.updateOptions();
       })()`);
       return;
+    }
+    if (opts.action === "readingSnapshot") {
+      return connection.evaluate(`(async () => {
+        const app = window.ObsidianOutlinerPlugin.app;
+        const view = app.workspace.getMostRecentLeaf()?.view;
+        const initialState = view.getState();
+        try {
+          await view.leaf.setViewState({
+            type: "markdown", state: { ...initialState, mode: "preview" },
+          });
+          // Reading view renders asynchronously after the mode switch.
+          await new Promise(resolve => setTimeout(resolve, 800));
+          const rendered = view.contentEl.querySelector(".markdown-preview-view");
+          if (!rendered) throw new Error("Reading view not found");
+          return {
+            items: Array.from(rendered.querySelectorAll("li")).map(li => ({
+              text: li.textContent,
+              descendants: li.querySelectorAll("li").length,
+            })),
+          };
+        } finally {
+          await view.leaf.setViewState({ type: "markdown", state: initialState });
+        }
+      })()`);
     }
     if (opts.action === "editorSnapshot") {
       return connection.evaluate(`(() => {

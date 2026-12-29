@@ -1,6 +1,7 @@
 import { Operation } from "./Operation";
 
 import { List, Root, recalculateNumericBullets } from "../root";
+import { getChildIndentChars } from "../utils/getChildIndentChars";
 
 interface CursorAnchor {
   cursorList: List;
@@ -63,9 +64,15 @@ export class MoveListToDifferentPosition implements Operation {
     const cursorList = this.root.getListUnderLine(cursor.line);
     const cursorListStart = cursorList.getFirstLineContentStart();
     const lineDiff = cursor.line - cursorListStart.line;
-    const chDiff = cursor.ch - cursorListStart.ch;
+    const chDiff = cursor.ch - this.getCursorLineStart(cursorList, lineDiff);
 
     return { cursorList, lineDiff, chDiff };
+  }
+
+  private getCursorLineStart(list: List, lineDiff: number) {
+    const line = list.getLinesInfo()[lineDiff];
+    const leading = lineDiff === 0 ? "" : /^[ \t]*/.exec(line.text)[0];
+    return line.from.ch + leading.length;
   }
 
   private moveList() {
@@ -91,23 +98,21 @@ export class MoveListToDifferentPosition implements Operation {
   }
 
   private changeIndent() {
-    const oldIndent = this.listToMove.getFirstLineIndent();
+    const placeIndent = this.placeToMove.getFirstLineIndent();
     const newIndent =
       this.whereToMove === "inside"
-        ? this.placeToMove.getFirstLineIndent() + this.defaultIndentChars
-        : this.placeToMove.getFirstLineIndent();
-    this.listToMove.unindentContent(0, oldIndent.length);
-    this.listToMove.indentContent(0, newIndent);
+        ? placeIndent +
+          getChildIndentChars(placeIndent, this.defaultIndentChars)
+        : placeIndent;
+    this.listToMove.reindentContent(newIndent);
   }
 
   private restoreCursor(cursorAnchor: CursorAnchor) {
     if (cursorAnchor) {
-      const cursorListStart =
-        cursorAnchor.cursorList.getFirstLineContentStart();
-
+      const { cursorList, lineDiff, chDiff } = cursorAnchor;
       this.root.replaceCursor({
-        line: cursorListStart.line + cursorAnchor.lineDiff,
-        ch: cursorListStart.ch + cursorAnchor.chDiff,
+        line: cursorList.getFirstLineContentStart().line + lineDiff,
+        ch: this.getCursorLineStart(cursorList, lineDiff) + chDiff,
       });
     } else {
       // When you move a list, the screen scrolls to the cursor.

@@ -145,6 +145,23 @@ interface NativeEditorSnapshot {
   tabSize: number;
 }
 
+interface NativeZoomSnapshot extends NativeEditorSnapshot {
+  id: string;
+  version: string;
+  sameInstance: boolean;
+  range: { from: StatePosition; to: StatePosition };
+  cursor: StatePosition;
+  cursorRendered: boolean;
+  renderedLines: {
+    line: number;
+    text: string;
+    bullets: number;
+    width: number;
+    height: number;
+    inViewport: boolean;
+  }[];
+}
+
 interface ListGuideSnapshot {
   livePreview: boolean;
   enabled: boolean;
@@ -182,8 +199,21 @@ declare function getListGuideSnapshot(opts: {
 }): Promise<ListGuideSnapshot>;
 
 declare function nativeInput(opts: {
+  action: "zoomSnapshot";
+}): Promise<NativeZoomSnapshot>;
+declare function nativeInput(opts: {
+  action: "zoomSetup" | "zoomRestore";
+}): Promise<void>;
+declare function nativeInput(opts: {
+  action: "readingSnapshot";
+}): Promise<{ items: { text: string; descendants: number }[] }>;
+declare function nativeInput(opts: {
   action: "editorSnapshot";
 }): Promise<NativeEditorSnapshot>;
+declare function nativeInput(opts: {
+  action: "editorSetup";
+  useTab?: boolean;
+}): Promise<void>;
 declare function nativeInput(opts: {
   action: "insertText";
   text: string;
@@ -204,7 +234,6 @@ declare function nativeInput(opts: {
     | "arrowRight"
     | "arrowDown"
     | "arrowUp"
-    | "editorSetup"
     | "editorRestore"
     | "reset";
   window?: "main" | "popout";

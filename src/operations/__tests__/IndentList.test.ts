@@ -186,6 +186,35 @@ describe("IndentList operation", () => {
     expect(root.getCursor()).toEqual({ line: 1, ch: 10 });
   });
 
+  test.each([
+    [" ", "- "],
+    ["  ", "- "],
+    ["   ", "- "],
+    ["   ", "1. "],
+  ])(
+    "should not put a tab after the leading spaces of a root item (%j, %j)",
+    (indent, bullet) => {
+      const root = makeRoot({
+        editor: makeEditor({
+          text: `${indent}${bullet}item 1\n${indent}${bullet}item 2\n`,
+          cursor: { line: 1, ch: indent.length + bullet.length },
+        }),
+        settings: makeSettings(),
+      });
+
+      const op = new IndentList(root, "\t");
+      op.perform();
+
+      expect(root.print()).toBe(
+        `${indent}${bullet}item 1\n${indent}    ${bullet}item 2`,
+      );
+      expect(root.getCursor()).toEqual({
+        line: 1,
+        ch: indent.length + 4 + bullet.length,
+      });
+    },
+  );
+
   describe("ordered list renumbering setting", () => {
     function indent(
       mode: "start-from-1" | "keep-first-number" | "disabled",
