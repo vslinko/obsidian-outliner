@@ -27,6 +27,10 @@ npm test                   # Full Jest suite, including real Obsidian integratio
 
 Rollup produces a CJS `dist/main.js`, injects `PLUGIN_VERSION` and `CHANGELOG_MD`, and externalizes Obsidian and CodeMirror. Use `npm run build` for release artifacts; do not distribute the test-enabled bundle.
 
+## Release versioning
+
+Run `node release.mjs [minAppVersion]` (for example, `node release.mjs 1.15.0`); omit the argument to be prompted with the current minimum Obsidian version as the default. Do not pass `major`, `minor`, or `patch`. Versions use CalVer `YYYY.M.PATCH` based on UTC: the first release of a month starts at `.0`, further releases that month increment the counter, and the month has no leading zero. The first release from the old SemVer series starts at the current calendar month. A current version ahead of that month is rejected rather than downgraded. The script updates the four version JSON files and creates a Git commit; it does not create a tag or publish a release.
+
 ## Obsidian policy CI
 
 `Build` runs a pinned `obsidianmd/obsidian-workflows` preflight in parallel with the full Obsidian tests on PRs, main pushes, releases, and manual dispatches. It uses scanner lint and strict policy-error enforcement. Warnings remain non-blocking; passing these public checks does not imply acceptance by Obsidian's server-side review.
