@@ -1,6 +1,6 @@
 {
   "name": "obsidian-outliner",
-  "version": "4.17.1",
+  "version": "2026.12.0",
   "description": "Work with your lists like in Workflowy or RoamResearch.",
   "main": "dist/main.js",
   "scripts": {
