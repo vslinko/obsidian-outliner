@@ -2,23 +2,41 @@ import inquirer from "inquirer";
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
-function increaseVersion(version, releaseType) {
-  const v = version.split(".").map((p) => Number(p));
+function isVersion(version) {
+  return (
+    typeof version === "string" &&
+    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version) &&
+    version.split(".").every((part) => Number.isSafeInteger(Number(part)))
+  );
+}
 
-  if (releaseType === "major") {
-    v[0]++;
-    v[1] = 0;
-    v[2] = 0;
-  } else if (releaseType === "minor") {
-    v[1]++;
-    v[2] = 0;
-  } else if (releaseType === "patch") {
-    v[2]++;
-  } else {
-    throw new Error();
+function nextVersion(version) {
+  if (!isVersion(version)) {
+    throw new Error(`Invalid current version: ${version}`);
+  }
+  const [currentYear, currentMonth, currentPatch] = version
+    .split(".")
+    .map(Number);
+  // Four-digit years use CalVer; legacy versions such as 4.17.1 remain valid.
+  if (/^\d{4}\./.test(version) && (currentMonth < 1 || currentMonth > 12)) {
+    throw new Error(`Invalid calendar month in current version: ${version}`);
+  }
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth() + 1;
+
+  if (currentYear > year || (currentYear === year && currentMonth > month)) {
+    throw new Error(
+      `Current version ${version} is ahead of UTC release month ${year}.${month}`,
+    );
   }
 
-  return v.join(".");
+  const patch =
+    currentYear === year && currentMonth === month ? currentPatch + 1 : 0;
+  if (!Number.isSafeInteger(patch)) {
+    throw new Error(`Release counter overflow for version ${version}`);
+  }
+  return `${year}.${month}.${patch}`;
 }
 
 function runGit(...args) {
@@ -50,67 +68,41 @@ function ensureCleanIndex() {
 
 async function main() {
   const args = process.argv.slice(2);
-  const [releaseTypeArg, minAppVersionArg] = args;
+  const [minAppVersionArg] = args;
 
-  if (args.length > 2) {
-    throw new Error(
-      "Usage: node release.mjs [major|minor|patch] [minAppVersion]",
-    );
-  }
   if (
-    releaseTypeArg !== undefined &&
-    !["major", "minor", "patch"].includes(releaseTypeArg)
+    args.length > 1 ||
+    (minAppVersionArg !== undefined && !isVersion(minAppVersionArg))
   ) {
-    throw new Error("releaseType must be major, minor or patch");
+    throw new Error("Usage: node release.mjs [minAppVersion] (e.g. 1.15.0)");
   }
 
   ensureCleanIndex();
 
   const suppliedAnswers = {};
-  if (releaseTypeArg !== undefined) {
-    suppliedAnswers.releaseType = releaseTypeArg;
-  }
   if (minAppVersionArg !== undefined) {
     suppliedAnswers.minAppVersion = minAppVersionArg;
   }
 
   const manifestFile = JSON.parse(readFileSync("manifest.json"));
+  const newVersion = nextVersion(manifestFile.version);
 
   console.log(`Current version ${manifestFile.version}`);
+  console.log(`Next version ${newVersion}`);
   console.log(`Current minAppVersion ${manifestFile.minAppVersion}`);
 
-  const { releaseType, minAppVersion } = await inquirer.prompt(
+  const { minAppVersion } = await inquirer.prompt(
     [
-      {
-        type: "select",
-        name: "releaseType",
-        message: "Release type:",
-        choices: [
-          {
-            name: "major (Some major changes that have, or could lead to, breaking changes)",
-            value: "major",
-          },
-          {
-            name: "minor (Some notable changes without breaking changes)",
-            value: "minor",
-          },
-          {
-            name: "patch (Some changes, but without new features)",
-            value: "patch",
-          },
-        ],
-      },
       {
         type: "input",
         name: "minAppVersion",
         message: "Minimum supported version of Obsidian:",
         default: manifestFile.minAppVersion,
+        validate: (value) => isVersion(value) || "Use a version such as 1.15.0",
       },
     ],
     suppliedAnswers,
   );
-
-  const newVersion = increaseVersion(manifestFile.version, releaseType);
 
   manifestFile.version = newVersion;
   manifestFile.minAppVersion = minAppVersion;
