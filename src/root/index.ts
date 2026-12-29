@@ -1,4 +1,5 @@
 import type { OrderedListRenumbering } from "../services/Settings";
+import { getIndentColumns } from "../utils/getIndentColumns";
 
 export function cmpPos(a: Position, b: Position) {
   return a.line - b.line || a.ch - b.ch;
@@ -324,6 +325,41 @@ export class List {
     for (const child of this.children) {
       child.indentContent(indentPos, indentChars);
     }
+  }
+
+  reindentContent(indent: string) {
+    const oldIndent = this.indent;
+    const oldColumns = getIndentColumns(oldIndent);
+    const tabStopsChanged = oldColumns % 4 !== getIndentColumns(indent) % 4;
+    const reindent = (current: string) => {
+      const suffix = current.slice(oldIndent.length);
+      // Moving a prefix across a tab stop must not change the relative depth
+      // of descendants, notes, or additional indentation inside fenced code.
+      return (
+        indent +
+        (tabStopsChanged && suffix.includes("\t")
+          ? " ".repeat(getIndentColumns(current) - oldColumns)
+          : suffix)
+      );
+    };
+    const visit = (list: List) => {
+      list.indent = reindent(list.indent);
+      if (list.notesIndent !== null) {
+        const oldNotesIndent = list.notesIndent;
+        const notesIndent = reindent(oldNotesIndent);
+        list.lines = list.lines.map((line, i) => {
+          if (i === 0) return line;
+          const leading = /^[ \t]*/.exec(line)[0];
+          return (
+            reindent(oldNotesIndent + leading).slice(notesIndent.length) +
+            line.slice(leading.length)
+          );
+        });
+        list.notesIndent = notesIndent;
+      }
+      for (const child of list.children) visit(child);
+    };
+    visit(this);
   }
 
   getFirstLineIndent() {

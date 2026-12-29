@@ -45,6 +45,7 @@ function makeLifecycle(
     server: jest.fn(),
     close: jest.fn(),
     level: jest.fn(),
+    zoomFixture: jest.fn().mockResolvedValue(undefined),
   };
   const dependencies: Record<string, unknown> = {
     "node:timers": timers,
@@ -53,6 +54,7 @@ function makeLifecycle(
     ws: { Server: effects.server },
     debug: () => () => {},
     "classic-level": { ClassicLevel: effects.level },
+    "./zoom-fixture": effects.zoomFixture,
     ...options.dependencies,
   };
   const context = vm.createContext({
@@ -203,6 +205,23 @@ describe.each(["darwin", "linux"])("Jest lifecycle on %s", (platform) => {
       }
     },
   );
+
+  test("fixture installation failure restores the profile before launching the test app", async () => {
+    const fixture = makeFailingSetup(platform);
+    fixture.effects.zoomFixture.mockRejectedValueOnce(
+      new Error("Synthetic Zoom fixture download failure"),
+    );
+    await expect(fixture.setup()).rejects.toThrow(
+      "Synthetic Zoom fixture download failure",
+    );
+    expect(fixture.effects.zoomFixture).toHaveBeenCalledWith(
+      "/test-project/vault",
+    );
+    expect(fixture.files.get(fixture.configPath)).toBe(fixture.originalConfig);
+    expect(fixture.effects.exec).not.toHaveBeenCalled();
+    expect(fixture.servers).toHaveLength(0);
+    expect(fixture.effects.spawnSync).toHaveBeenCalledTimes(2);
+  });
 
   test.each([
     ["silent peer timeout", /did not send ready within 1000 ms/],
