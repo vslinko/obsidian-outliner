@@ -1,5 +1,5 @@
 import type { OrderedListRenumbering } from "../services/Settings";
-import { getIndentColumns } from "../utils/getIndentColumns";
+import { createReindent } from "../utils/createReindent";
 
 export function cmpPos(a: Position, b: Position) {
   return a.line - b.line || a.ch - b.ch;
@@ -328,20 +328,7 @@ export class List {
   }
 
   reindentContent(indent: string) {
-    const oldIndent = this.indent;
-    const oldColumns = getIndentColumns(oldIndent);
-    const tabStopsChanged = oldColumns % 4 !== getIndentColumns(indent) % 4;
-    const reindent = (current: string) => {
-      const suffix = current.slice(oldIndent.length);
-      // Moving a prefix across a tab stop must not change the relative depth
-      // of descendants, notes, or additional indentation inside fenced code.
-      return (
-        indent +
-        (tabStopsChanged && suffix.includes("\t")
-          ? " ".repeat(getIndentColumns(current) - oldColumns)
-          : suffix)
-      );
-    };
+    const reindent = createReindent(this.indent, indent);
     const visit = (list: List) => {
       list.indent = reindent(list.indent);
       if (list.notesIndent !== null) {
