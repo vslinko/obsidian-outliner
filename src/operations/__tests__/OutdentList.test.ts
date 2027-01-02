@@ -148,4 +148,54 @@ describe("OutdentList operation", () => {
     expect(root.getCursor()).toEqual({ line: 1, ch: 5 });
     expect(op.shouldUpdate()).toBe(false);
   });
+
+  test("should outdent a child and descendants inside a callout box (#611)", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: [
+          "> [!note]",
+          "> - Before",
+          "> - Parent",
+          ">     - Child",
+          ">         - Grandchild",
+          "> - Sibling",
+        ].join("\n"),
+        cursor: { line: 3, ch: ">     - Child".length },
+      }),
+      settings: makeSettings(),
+    });
+
+    const op = new OutdentList(root);
+    op.perform();
+
+    expect(root.print()).toBe(
+      [
+        "> - Before",
+        "> - Parent",
+        "> - Child",
+        ">     - Grandchild",
+        "> - Sibling",
+      ].join("\n"),
+    );
+    expect(root.getCursor()).toEqual({ line: 3, ch: "> - Child".length });
+    expect(op.shouldUpdate()).toBe(true);
+    expect(op.shouldStopPropagation()).toBe(true);
+  });
+
+  test("should not strip the blockquote prefix when outdenting a top-level callout item (#611)", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: "> [!note]\n> - Before\n> - Parent\n",
+        cursor: { line: 2, ch: "> - Parent".length },
+      }),
+      settings: makeSettings(),
+    });
+
+    const op = new OutdentList(root);
+    op.perform();
+
+    expect(root.print()).toBe("> - Before\n> - Parent");
+    expect(root.getCursor()).toEqual({ line: 2, ch: "> - Parent".length });
+    expect(op.shouldUpdate()).toBe(false);
+  });
 });

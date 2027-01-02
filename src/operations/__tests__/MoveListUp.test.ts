@@ -289,4 +289,32 @@ describe("MoveListUp operation", () => {
     expect(op.shouldUpdate()).toBe(true);
     expect(op.shouldStopPropagation()).toBe(true);
   });
+
+  test("should move a list subtree up inside a callout box (#611)", () => {
+    const root = makeMovementRoot(
+      [
+        "> - Before",
+        "> - Parent|",
+        ">     - Child",
+        ">         - Grandchild",
+        "> - Sibling",
+      ].join("\n"),
+    );
+
+    const op = new MoveListUp(root);
+    op.perform();
+
+    expectMovementState(
+      root,
+      [
+        "> - Parent|",
+        ">     - Child",
+        ">         - Grandchild",
+        "> - Before",
+        "> - Sibling",
+      ].join("\n"),
+    );
+    expect(op.shouldUpdate()).toBe(true);
+    expect(op.shouldStopPropagation()).toBe(true);
+  });
 });

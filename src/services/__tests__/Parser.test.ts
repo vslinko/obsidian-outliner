@@ -379,4 +379,133 @@ describe("parseList", () => {
     expect(parser.parse(editor, { line: 1, ch: 0 })).toBeNull();
     expect(parser.parseRange(editor)).toEqual([]);
   });
+
+  test("should parse lists inside a callout box (#611)", () => {
+    const lines = [
+      "> [!note]",
+      "> - Before",
+      "> - Parent",
+      ">     - Child",
+      ">         - Grandchild",
+      "> - Sibling",
+    ];
+    const text = lines.join("\n");
+    const parser = makeParser();
+    const editor = makeEditor({ text, cursor: { line: 2, ch: 10 } });
+
+    expect(parser.parse(editor, { line: 0, ch: 0 })).toBeNull();
+
+    for (const line of [1, 2, 3, 4, 5]) {
+      const root = parser.parse(editor, { line, ch: 4 });
+      expect(root).not.toBeNull();
+      expect(root.print()).toBe(lines.slice(1).join("\n"));
+      expect(root.getContentRange()).toEqual([
+        { line: 1, ch: 0 },
+        { line: 5, ch: lines[5].length },
+      ]);
+      expect(root.getChildren()).toHaveLength(3);
+      expect(root.getChildren()[1].getFirstLineContentStart()).toEqual({
+        line: 2,
+        ch: 4,
+      });
+      expect(
+        root.getChildren()[1].getChildren()[0].getFirstLineContentStart(),
+      ).toEqual({
+        line: 3,
+        ch: 8,
+      });
+      expect(
+        root
+          .getChildren()[1]
+          .getChildren()[0]
+          .getChildren()[0]
+          .getFirstLineContentStart(),
+      ).toEqual({
+        line: 4,
+        ch: 12,
+      });
+    }
+
+    expect(parser.parseRange(editor).map((root) => root.print())).toEqual([
+      lines.slice(1).join("\n"),
+    ]);
+  });
+
+  test("should parse nested callout lists separately from outer callout lists (#611)", () => {
+    const lines = [
+      "> [!note]",
+      "> - Outer 1",
+      "> > [!tip]",
+      "> > - Inner 1",
+      "> >   - Inner child",
+      "> > - Inner 2",
+      "> - Outer 2",
+    ];
+    const parser = makeParser();
+    const editor = makeEditor({
+      text: lines.join("\n"),
+      cursor: { line: 3, ch: 6 },
+    });
+
+    expect(parser.parse(editor, { line: 2, ch: 4 })).toBeNull();
+    expect(parser.parse(editor, { line: 1, ch: 4 }).print()).toBe(
+      "> - Outer 1",
+    );
+    expect(parser.parse(editor, { line: 3, ch: 6 }).print()).toBe(
+      lines.slice(3, 6).join("\n"),
+    );
+    expect(parser.parse(editor, { line: 6, ch: 4 }).print()).toBe(
+      "> - Outer 2",
+    );
+    expect(parser.parseRange(editor).map((root) => root.print())).toEqual([
+      "> - Outer 1",
+      lines.slice(3, 6).join("\n"),
+      "> - Outer 2",
+    ]);
+  });
+
+  test("should preserve notes and split at blank blockquote lines inside callouts (#611)", () => {
+    const lines = [
+      "> [!note]",
+      "> - Parent",
+      ">   note line",
+      ">   - Child",
+      ">",
+      "> - Second",
+    ];
+    const parser = makeParser();
+    const editor = makeEditor({
+      text: lines.join("\n"),
+      cursor: { line: 2, ch: 4 },
+    });
+
+    const first = parser.parse(editor, { line: 2, ch: 4 });
+    expect(first).not.toBeNull();
+    expect(first.print()).toBe(lines.slice(1, 4).join("\n"));
+    expect(first.getListUnderLine(2).getLinesInfo()[1]).toEqual({
+      text: "note line",
+      from: { line: 2, ch: 4 },
+      to: { line: 2, ch: 13 },
+    });
+    expect(parser.parse(editor, { line: 4, ch: 1 })).toBeNull();
+    expect(parser.parseRange(editor).map((root) => root.print())).toEqual([
+      lines.slice(1, 4).join("\n"),
+      "> - Second",
+    ]);
+  });
+
+  test.each([
+    "> Some quote\n>   indented prose",
+    ">     - code line 1\n>     - code line 2",
+  ])(
+    "should not parse blockquote prose or indented code blocks as lists (%j)",
+    (text) => {
+      const parser = makeParser();
+      const editor = makeEditor({ text, cursor: { line: 0, ch: 2 } });
+
+      expect(parser.parse(editor, { line: 0, ch: 2 })).toBeNull();
+      expect(parser.parse(editor, { line: 1, ch: 2 })).toBeNull();
+      expect(parser.parseRange(editor)).toEqual([]);
+    },
+  );
 });

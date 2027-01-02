@@ -4,6 +4,7 @@ import { Settings } from "./Settings";
 import { List, Root } from "../root";
 import { checkboxRe } from "../utils/checkboxRe";
 
+const blockquotePrefixRe = /^(?: {0,3}> ?)+/;
 const bulletSignRe = `(?:[-*+]|\\d+\\.)`;
 const optionalCheckboxRe = `(?:${checkboxRe})?`;
 
@@ -53,8 +54,9 @@ export class Parser {
 
     for (let i = fromLine; i <= toLine; i++) {
       const line = editor.getLine(i);
+      const stripped = this.stripLinePrefix(line, this.getLinePrefix(line));
 
-      if (i === fromLine || this.isListItem(line)) {
+      if (i === fromLine || (stripped !== null && this.isListItem(stripped))) {
         const list = this.parseWithLimits(editor, i, fromLine, toLine);
 
         if (list) {
@@ -83,16 +85,23 @@ export class Parser {
       return null;
     };
 
-    const line = editor.getLine(parsingStartLine);
+    const rawLine = editor.getLine(parsingStartLine);
+    const linePrefix = this.getLinePrefix(rawLine);
+    const getLine = (n: number): string | null =>
+      this.stripLinePrefix(editor.getLine(n), linePrefix);
+    const line = getLine(parsingStartLine);
 
     let listLookingPos: number | null = null;
 
-    if (this.isListItem(line)) {
+    if (line !== null && this.isListItem(line)) {
       listLookingPos = parsingStartLine;
-    } else if (this.isLineWithIndent(line)) {
+    } else if (line !== null && this.isLineWithIndent(line)) {
       let listLookingPosSearch = parsingStartLine - 1;
       while (listLookingPosSearch >= 0) {
-        const line = editor.getLine(listLookingPosSearch);
+        const line = getLine(listLookingPosSearch);
+        if (line === null) {
+          break;
+        }
         if (this.isListItem(line)) {
           listLookingPos = listLookingPosSearch;
           break;
@@ -111,8 +120,11 @@ export class Parser {
     let listStartLine: number | null = null;
     let listStartLineLookup = listLookingPos;
     while (listStartLineLookup >= 0) {
-      const line = editor.getLine(listStartLineLookup);
-      if (!this.isListItem(line) && !this.isLineWithIndent(line)) {
+      const line = getLine(listStartLineLookup);
+      if (
+        line === null ||
+        (!this.isListItem(line) && !this.isLineWithIndent(line))
+      ) {
         break;
       }
       if (this.isTopLevelListItem(line)) {
@@ -134,8 +146,11 @@ export class Parser {
     let listEndLine = listLookingPos;
     let listEndLineLookup = listLookingPos;
     while (listEndLineLookup <= editor.lastLine()) {
-      const line = editor.getLine(listEndLineLookup);
-      if (!this.isListItem(line) && !this.isLineWithIndent(line)) {
+      const line = getLine(listEndLineLookup);
+      if (
+        line === null ||
+        (!this.isListItem(line) && !this.isLineWithIndent(line))
+      ) {
         break;
       }
       if (!this.isEmptyLine(line)) {
@@ -151,7 +166,7 @@ export class Parser {
     // Whitespace that cannot be represented as a note separates lists. Resolve
     // both boundaries before building the model, regardless of cursor position.
     for (const boundary of this.findWhitespaceBoundaries(
-      editor,
+      getLine,
       listStartLine,
       listEndLine,
     )) {
@@ -166,7 +181,7 @@ export class Parser {
       }
     }
 
-    const rootIndent = this.findRootIndent(editor, listStartLine, listEndLine);
+    const rootIndent = this.findRootIndent(getLine, listStartLine, listEndLine);
     if (rootIndent === null) {
       return null;
     }
@@ -174,7 +189,7 @@ export class Parser {
     // A segment must start with a top-level item, not orphaned notes/children.
     while (
       listStartLine <= parsingStartLine &&
-      this.getListItemIndent(editor.getLine(listStartLine)) !== rootIndent
+      this.getListItemIndent(getLine(listStartLine)) !== rootIndent
     ) {
       listStartLine++;
     }
@@ -191,6 +206,7 @@ export class Parser {
         head: { line: r.head.line, ch: r.head.ch },
       })),
       this.settings.orderedListRenumbering,
+      linePrefix,
     );
 
     let currentParent: ParseListList = root.getRootList();
@@ -200,7 +216,12 @@ export class Parser {
     const foldedLines = editor.getAllFoldedLines();
 
     for (let l = listStartLine; l <= listEndLine; l++) {
-      const line = editor.getLine(l);
+      const line = getLine(l);
+      if (line === null) {
+        return error(
+          `Unable to parse list: expected list item or note, got "${editor.getLine(l)}"`,
+        );
+      }
       const matches = parseListItemRe.exec(line);
 
       if (matches) {
@@ -298,7 +319,7 @@ export class Parser {
   }
 
   private findWhitespaceBoundaries(
-    editor: Reader,
+    getLine: (n: number) => string | null,
     fromLine: number,
     toLine: number,
   ): number[] {
@@ -307,7 +328,10 @@ export class Parser {
     let notesIndent: string | null = null;
 
     for (let l = fromLine; l <= toLine; l++) {
-      const line = editor.getLine(l);
+      const line = getLine(l);
+      if (line === null) {
+        continue;
+      }
       const item = parseListItemRe.exec(line);
       if (item) {
         itemIndent = item[1];
@@ -332,15 +356,15 @@ export class Parser {
   }
 
   private findRootIndent(
-    editor: Reader,
+    getLine: (n: number) => string | null,
     fromLine: number,
     toLine: number,
   ): string | null {
     let minIndent: string | null = null;
 
     for (let l = fromLine; l <= toLine; l++) {
-      const line = editor.getLine(l);
-      if (!this.isTopLevelListItem(line)) {
+      const line = getLine(l);
+      if (line === null || !this.isTopLevelListItem(line)) {
         continue;
       }
 
@@ -356,7 +380,22 @@ export class Parser {
     return minIndent;
   }
 
-  private getListItemIndent(line: string): string | null {
+  private getLinePrefix(line: string): string {
+    const match = blockquotePrefixRe.exec(line);
+    return match ? match[0] : "";
+  }
+
+  private stripLinePrefix(line: string, linePrefix: string): string | null {
+    if (linePrefix === "") {
+      return line;
+    }
+    return line.startsWith(linePrefix) ? line.slice(linePrefix.length) : null;
+  }
+
+  private getListItemIndent(line: string | null): string | null {
+    if (line === null) {
+      return null;
+    }
     const match = parseListItemRe.exec(line);
     return match ? match[1] : null;
   }
