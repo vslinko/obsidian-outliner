@@ -45,7 +45,8 @@ export function recalculateNumericBullets(root: Root) {
       return;
     }
 
-    const bulletStart = list.getFirstLineIndent().length;
+    const bulletStart =
+      root.getLinePrefix().length + list.getFirstLineIndent().length;
     const oldBulletEnd = bulletStart + oldBullet.length;
     const newBulletEnd = bulletStart + bullet.length;
     for (const pos of positionsByLine.get(line) || []) {
@@ -194,7 +195,9 @@ export class List {
     return this.lines.map((row, i) => {
       const line = startLine + i;
       const startCh =
-        i === 0 ? this.getContentStartCh() : this.notesIndent.length;
+        i === 0
+          ? this.getContentStartCh()
+          : this.root.getLinePrefix().length + this.notesIndent.length;
       const endCh = startCh + row.length;
 
       return {
@@ -232,7 +235,9 @@ export class List {
     const endCh =
       this.lines.length === 1
         ? this.getContentStartCh() + this.lines[0].length
-        : this.notesIndent.length + this.lines[this.lines.length - 1].length;
+        : this.root.getLinePrefix().length +
+          this.notesIndent.length +
+          this.lines[this.lines.length - 1].length;
 
     return {
       line: endLine,
@@ -259,7 +264,12 @@ export class List {
   }
 
   private getContentStartCh() {
-    return this.indent.length + this.bullet.length + 1;
+    return (
+      this.root.getLinePrefix().length +
+      this.indent.length +
+      this.bullet.length +
+      1
+    );
   }
 
   isFolded(): boolean {
@@ -434,8 +444,10 @@ export class List {
 
   print() {
     let res = "";
+    const linePrefix = this.root.getLinePrefix();
 
     for (let i = 0; i < this.lines.length; i++) {
+      res += linePrefix;
       res +=
         i === 0
           ? this.indent + this.bullet + this.spaceAfterBullet
@@ -482,8 +494,13 @@ export class Root {
     private end: Position,
     selections: Range[],
     private orderedListRenumbering: OrderedListRenumbering = "start-from-1",
+    private linePrefix: string = "",
   ) {
     this.replaceSelections(selections);
+  }
+
+  getLinePrefix() {
+    return this.linePrefix;
   }
 
   getOrderedListRenumbering() {
@@ -649,6 +666,7 @@ export class Root {
       { ...this.end },
       this.getSelections(),
       this.orderedListRenumbering,
+      this.linePrefix,
     );
     clone.rootList = this.rootList.clone(clone);
     return clone;

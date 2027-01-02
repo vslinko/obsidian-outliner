@@ -66,6 +66,9 @@ export class OutdentListIfItsEmpty implements Operation {
     // represent that remaining empty line in the model.
     parent.addAfterAll(new List(root, "", "", "", "", "", false));
 
-    root.replaceCursor({ line: cursor.line, ch: 0 });
+    root.replaceCursor({
+      line: cursor.line,
+      ch: root.getLinePrefix().length,
+    });
   }
 }

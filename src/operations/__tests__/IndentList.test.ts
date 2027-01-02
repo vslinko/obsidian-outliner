@@ -327,4 +327,69 @@ describe("IndentList operation", () => {
     expect(root.print().split("\n")[9]).toBe("    1. item 10");
     expect(root.getCursor()).toEqual({ line: 9, ch: "    1. item 10".length });
   });
+
+  test("should indent a list subtree inside a callout box (#611)", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: [
+          "> [!note]",
+          "> - Before",
+          "> - Parent",
+          ">     - Child",
+          ">         - Grandchild",
+          "> - Sibling",
+        ].join("\n"),
+        cursor: { line: 2, ch: "> - Parent".length },
+      }),
+      settings: makeSettings(),
+    });
+
+    const op = new IndentList(root, "    ");
+    op.perform();
+
+    expect(root.print()).toBe(
+      [
+        "> - Before",
+        ">     - Parent",
+        ">         - Child",
+        ">             - Grandchild",
+        "> - Sibling",
+      ].join("\n"),
+    );
+    expect(root.getCursor()).toEqual({ line: 2, ch: ">     - Parent".length });
+    expect(op.shouldUpdate()).toBe(true);
+    expect(op.shouldStopPropagation()).toBe(true);
+  });
+
+  test("should preserve tab indentation after blockquote prefix when indenting inside a callout (#611)", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: "> [!note]\n> - Before\n> - Parent\n",
+        cursor: { line: 2, ch: "> - Parent".length },
+      }),
+      settings: makeSettings(),
+    });
+
+    const op = new IndentList(root, "\t");
+    op.perform();
+
+    expect(root.print()).toBe("> - Before\n> \t- Parent");
+    expect(root.getCursor()).toEqual({ line: 2, ch: "> \t- Parent".length });
+  });
+
+  test("should renumber ordered lists and map cursor inside a callout box (#611)", () => {
+    const root = makeRoot({
+      editor: makeEditor({
+        text: "> [!note]\n> 1. First\n> 2. Second\n",
+        cursor: { line: 2, ch: "> 2. Second".length },
+      }),
+      settings: makeSettings(),
+    });
+
+    const op = new IndentList(root, "  ");
+    op.perform();
+
+    expect(root.print()).toBe("> 1. First\n>   1. Second");
+    expect(root.getCursor()).toEqual({ line: 2, ch: ">   1. Second".length });
+  });
 });

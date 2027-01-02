@@ -1,5 +1,8 @@
 import { makeEditor, makeLogger, makeSettings } from "../../__mocks__";
+import { CreateNewItem } from "../../operations/CreateNewItem";
 import { KeepCursorWithinListContent } from "../../operations/KeepCursorWithinListContent";
+import { MoveListDown } from "../../operations/MoveListDown";
+import { OutdentListIfItsEmpty } from "../../operations/OutdentListIfItsEmpty";
 import { SelectAllContent } from "../../operations/SelectAllContent";
 import { ChangesApplicator } from "../ChangesApplicator";
 import { OperationPerformer } from "../OperationPerformer";
@@ -83,5 +86,92 @@ describe("selection-only operations preserve text (#618)", () => {
     ).toEqual({ shouldUpdate: false, shouldStopPropagation: false });
     expect(editor.replaceRange).not.toHaveBeenCalled();
     expect(editor.setSelections).not.toHaveBeenCalled();
+  });
+});
+
+describe("callout list operations (#611)", () => {
+  test("applies MoveListDown inside a callout without touching the callout header", () => {
+    const callout = [
+      "> [!note]",
+      "> - Before",
+      "> - Parent",
+      ">     - Child",
+      "> - Sibling",
+    ].join("\n");
+    const { editor, performer } = prepare(callout, 2, "> - Parent".length);
+
+    expect(performer.perform((root) => new MoveListDown(root), editor)).toEqual(
+      { shouldUpdate: true, shouldStopPropagation: true },
+    );
+    expect(editor.replaceRange).toHaveBeenCalledTimes(1);
+    const [, from, to] = (editor.replaceRange as jest.Mock).mock.calls[0];
+    expect(from.line).toBeGreaterThanOrEqual(2);
+    expect(to.line).toBe(4);
+    expect(editor.setSelections).toHaveBeenCalledWith([
+      {
+        anchor: { line: 3, ch: "> - Parent".length },
+        head: { line: 3, ch: "> - Parent".length },
+      },
+    ]);
+  });
+
+  test("keeps cursor within content on bullet and note lines inside a callout", () => {
+    const callout = ["> [!note]", "> - Parent", ">   note line"].join("\n");
+    const bulletCase = prepare(callout, 1, 0);
+    expect(
+      bulletCase.performer.perform(
+        (root) => new KeepCursorWithinListContent(root),
+        bulletCase.editor,
+      ),
+    ).toEqual({ shouldUpdate: true, shouldStopPropagation: true });
+    expect(bulletCase.editor.setSelections).toHaveBeenCalledWith([
+      { anchor: { line: 1, ch: 4 }, head: { line: 1, ch: 4 } },
+    ]);
+
+    const noteCase = prepare(callout, 2, 1);
+    expect(
+      noteCase.performer.perform(
+        (root) => new KeepCursorWithinListContent(root),
+        noteCase.editor,
+      ),
+    ).toEqual({ shouldUpdate: true, shouldStopPropagation: true });
+    expect(noteCase.editor.setSelections).toHaveBeenCalledWith([
+      { anchor: { line: 2, ch: 4 }, head: { line: 2, ch: 4 } },
+    ]);
+  });
+
+  test("preserves blockquote prefix when Enter creates or closes an item in a callout", () => {
+    const createCase = prepare("> [!note]\n> - Parent", 1, "> - Parent".length);
+    expect(
+      createCase.performer.perform(
+        (root) =>
+          new CreateNewItem(root, "  ", { getZoomRange: () => null }, true),
+        createCase.editor,
+      ),
+    ).toEqual({ shouldUpdate: true, shouldStopPropagation: true });
+    expect(createCase.editor.replaceRange).toHaveBeenCalledWith(
+      "\n> - ",
+      { line: 1, ch: "> - Parent".length },
+      { line: 1, ch: "> - Parent".length },
+    );
+    expect(createCase.editor.setSelections).toHaveBeenCalledWith([
+      { anchor: { line: 2, ch: 4 }, head: { line: 2, ch: 4 } },
+    ]);
+
+    const closeCase = prepare("> [!note]\n> - Parent\n> - ", 2, 4);
+    expect(
+      closeCase.performer.perform(
+        (root) => new OutdentListIfItsEmpty(root),
+        closeCase.editor,
+      ),
+    ).toEqual({ shouldUpdate: true, shouldStopPropagation: true });
+    expect(closeCase.editor.replaceRange).toHaveBeenCalledWith(
+      "",
+      { line: 2, ch: 2 },
+      { line: 2, ch: 4 },
+    );
+    expect(closeCase.editor.setSelections).toHaveBeenCalledWith([
+      { anchor: { line: 2, ch: 2 }, head: { line: 2, ch: 2 } },
+    ]);
   });
 });

@@ -196,7 +196,7 @@ class VerticalLinesPluginValue implements PluginValue {
       return;
     }
 
-    const indent = list.getFirstLineIndent();
+    const indent = list.getRoot().getLinePrefix() + list.getFirstLineIndent();
     const fromOffset = this.editor.posToOffset({
       line: list.getFirstLineContentStart().line,
       ch: indent.length,
